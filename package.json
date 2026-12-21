@@ -122,7 +122,7 @@
           "dist/structured-data.startup-flags.js"
         ],
         "dependencies": [
-          "kubohiroyamljson",
+          "kubohiroyayamljson",
           "kubohiroyadocumentdata",
           "kubohiroyanamedfunctions",
           "kubohiroyanameddata"
