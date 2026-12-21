@@ -13,7 +13,7 @@ const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 const distUrl = new URL('../dist/', import.meta.url);
 const execFileAsync = promisify(execFile);
 const files = (await readdir(distUrl)).sort();
-const expectedFiles = ['extension-manifest.json', 'structured-data.js'];
+const expectedFiles = ['extension-manifest.json', 'structured-data.js', 'structured-data.startup-flags.js'];
 
 if (JSON.stringify(files) !== JSON.stringify(expectedFiles)) {
   throw new Error(`dist must contain exactly: ${expectedFiles.join(', ')}; found: ${files.join(', ')}`);
@@ -41,6 +41,11 @@ if (process.env.CI === 'true' || process.env.CHECK_TRACKED_DIST === 'true') {
   if (stdout.length > 0) {
     throw new Error(`Generated dist files are not committed and up to date:\n${stdout}`);
   }
+}
+
+const variant = await readFile(new URL('structured-data.startup-flags.js', distUrl), 'utf8');
+if (!variant.startsWith('// Name: ') || !variant.includes('// ID: kubohiroyastructureddata\n') || !variant.includes(bundle)) {
+  throw new Error('dist/structured-data.startup-flags.js must be the bundle wrapped with its startup flags.');
 }
 
 process.stdout.write(`Validated generated dist files in ${repositoryRoot}.\n`);
