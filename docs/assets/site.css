@@ -291,7 +291,7 @@ h3 {
 .hero-visual::before {
   position: absolute;
   z-index: -1;
-  inset: 12% -10% -10% 20%;
+  inset: 12% 0 -10% 20%;
   content: "";
   background: var(--violet-deep);
   opacity: 0.22;
@@ -755,7 +755,7 @@ tr:last-child td {
 
   .hero,
   .section-heading {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .hero {
@@ -765,7 +765,8 @@ tr:last-child td {
   .step-grid,
   .card-grid,
   .recipe-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
   }
 
   .flow {
@@ -808,8 +809,8 @@ tr:last-child td {
     padding-bottom: 3rem;
   }
 
-  .hero-visual::before {
-    right: 0;
+  .hero h1 {
+    overflow-wrap: anywhere;
   }
 
   h1 {
