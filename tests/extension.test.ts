@@ -75,7 +75,7 @@ describe('StructuredDataExtension', () => {
     expect(info.name).toBe('Structured Data');
     expect(info.blocks.map((block) => block.opcode)).toEqual([
       'parseJson', 'parseYaml', 'toJson', 'toYaml', 'hasStructuredData',
-      'deleteStructuredData', 'getJsonAtPath', 'getTextAtPath', 'hasPath', 'setJsonAtPath',
+      'deleteStructuredData', 'getJsonAtPath', 'getTextAtPath', 'hasPath', 'typeAtPath', 'copyAtPath', 'appendJson', 'insertJson', 'swapItems', 'setJsonAtPath',
       'deleteAtPath', 'keysAtPath', 'lengthAtPath', 'forEachAtPath',
       'currentKey', 'currentIndex', 'currentValueJson', 'currentJsonAtPath', 'currentTextAtPath'
     ]);

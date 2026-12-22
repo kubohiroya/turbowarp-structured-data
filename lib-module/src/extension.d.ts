@@ -1,3 +1,4 @@
+import { type ObservationSink } from './observation.js';
 import type { SourceDocumentRegistry } from '@kubohiroya/turbowarp-document-data/composition';
 import type { ScratchApi, TurboWarpExtension, ScratchBlockUtility } from './runtime-api.js';
 import { type NamedDataRegistryService } from '@kubohiroya/turbowarp-named-data/composition';
@@ -23,6 +24,11 @@ export declare class StructuredDataExtension implements TurboWarpExtension {
     private schemaRegistries;
     private schemaDrafts;
     private iterationStacks;
+    private readonly observations;
+    observe(target: object, scope: {
+        targetId: string;
+        cloneId?: string;
+    }, sink: ObservationSink): () => void;
     private nextRevision;
     private readonly namedDataProvider?;
     private readonly namedDataRegistry?;
@@ -84,6 +90,24 @@ export declare class StructuredDataExtension implements TurboWarpExtension {
     getJsonAtPath(args: NamedPathArguments, util: ScratchBlockUtility): string;
     getTextAtPath(args: NamedPathArguments, util: ScratchBlockUtility): string;
     hasPath(args: NamedPathArguments, util: ScratchBlockUtility): boolean;
+    typeAtPath(args: NamedPathArguments, util: ScratchBlockUtility): string;
+    copyAtPath(args: NamedPathArguments & {
+        FROM: unknown;
+        SOURCE: unknown;
+    }, util: ScratchBlockUtility): void;
+    appendJson(args: NamedPathArguments & {
+        VALUE: unknown;
+    }, util: ScratchBlockUtility): void;
+    insertJson(args: NamedPathArguments & {
+        INDEX: unknown;
+        VALUE: unknown;
+    }, util: ScratchBlockUtility): void;
+    swapItems(args: NamedPathArguments & {
+        A: unknown;
+        B: unknown;
+    }, util: ScratchBlockUtility): void;
+    private edit;
+    private commitEdit;
     setJsonAtPath(args: NamedPathArguments & {
         VALUE: unknown;
     }, util: ScratchBlockUtility): void;

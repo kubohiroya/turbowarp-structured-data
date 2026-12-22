@@ -3,6 +3,7 @@ export interface TurboWarpExtension {
 }
 
 export interface ScratchTranslate {
+  readonly language?: string;
   (text: string): string;
   (message: {default: string; description?: string}, placeholders?: Record<string, string | number>): string;
 }

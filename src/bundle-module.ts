@@ -21,3 +21,4 @@ export const bundleModuleMetadata: ExtensionModuleMetadata = Object.freeze({
 export function createExtension(scratch: ScratchApi): StructuredDataExtension {
   return new StructuredDataExtension(scratch);
 }
+export type {ObservationSink} from './observation.js';

@@ -58,7 +58,7 @@ immediately return to metadata without schema identities.
 
 `STRUCTURED_SCHEMA` is a separate startup-fixed flag, also defaulting to `false`. Set
 `globalThis.STRUCTURED_SCHEMA = true` before loading the extension to add nine schema blocks; with
-the flag off the extension publishes only its nineteen core blocks (twenty with
+the flag off the extension publishes only its 24 core blocks (25 with
 `STRUCTURED_DOCUMENT_TREE`), with the same semantics, and
 a schema block that a saved project still calls fails with `INVALID_SCHEMA` rather than being
 ignored. Existing bindings never require a `schemaRef`, so turning the flag off and reloading is
@@ -105,6 +105,28 @@ Names are scoped to the executing sprite or stage target. Parsing the same name 
 Supported paths are `$`, `$.users[0].profile.name`, and `$["key.with.dots"]`. Dot keys match `[A-Za-z_][A-Za-z0-9_]*`; indices are non-negative decimal integers. Wildcards, slices, filters, recursive lookup, and expression evaluation are rejected.
 
 `set` takes a JSON-encoded replacement value. It may replace the root, replace an existing array item, or add an object key when its parent exists. It never creates missing containers or appends to arrays. Deleting an array item shifts later items left; deleting `$` is invalid.
+
+### Collection operations and observation
+
+Use zero-based positions here (Scratch list item 1 is index 0). For an array named
+`data` initially equal to `[3,1]`, append JSON `2` at `$`, insert JSON `0` at index
+0, then swap positions 1 and 2 to get `[0,1,3,2]`. Insert accepts the length.
+A valid self-swap keeps its revision. All five new blocks share the existing path grammar.
+`typeAtPath` returns string, number, boolean, null, array or object. Missing paths fail.
+`copyAtPath` uses a snapshot of the source even for overlapping paths on the same target.
+Copy and array edits check depth, value count and any bound schema before one commit.
+See the [compiler fixture](tests/fixtures/collection-parity.json).
+
+The host subscribes to a trace session first, then calls
+`const off = extension.observe(target, {targetId}, session)` (add cloneId for a clone).
+Call `off()` to detach. Stop, load and disposal clear observers. Use the delivered
+snapshots for inspection. Each selected existing binding supplies its initial value and
+opaque revision. Reads, existence checks, lengths and loop entry snapshots count once
+per public operation. Per-entry reporters and internal validation are local. Parse, set,
+copy, insertion, swap and deletion each emit one event. A copy records source name,
+path and revision in the destination event. A failed operation keeps its revision.
+In v1, changed bindings send the full new root in diff.value, or diff.deleted for removal.
+Use a synchronous, read-only sink. Observation does not persist or restore VM state.
 
 ## Iteration and errors
 
@@ -307,6 +329,68 @@ Report whether a path exists in named structured data.
 | Opcode | `hasPath` |
 | `NAME` | String, default: `data` |
 | `PATH` | String, default: `$.name` |
+
+### `type of [NAME] at [PATH]`
+
+Report the JSON type. A missing path is an error.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `typeAtPath` |
+| `NAME` | String, default: `data` |
+| `PATH` | String, default: `$` |
+
+### `copy [FROM] at [SOURCE] to [NAME] at [PATH]`
+
+Copy an independent snapshot using set semantics.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `copyAtPath` |
+| `NAME` | String, default: `data` |
+| `PATH` | String, default: `$` |
+| `FROM` | String, default: `source` |
+| `SOURCE` | String, default: `$` |
+
+### `append JSON [VALUE] to [NAME] at [PATH]`
+
+Append one JSON value to an array.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `appendJson` |
+| `NAME` | String, default: `data` |
+| `PATH` | String, default: `$` |
+| `VALUE` | String, default: `1` |
+
+### `insert JSON [VALUE] at index [INDEX] in [NAME] at [PATH] (from 0)`
+
+Insert before a zero-based index, including the end.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `insertJson` |
+| `NAME` | String, default: `data` |
+| `PATH` | String, default: `$` |
+| `VALUE` | String, default: `1` |
+| `INDEX` | Number, default: `0` |
+
+### `swap indices [A] and [B] in [NAME] at [PATH] (from 0)`
+
+Swap two zero-based positions atomically.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `swapItems` |
+| `NAME` | String, default: `data` |
+| `PATH` | String, default: `$` |
+| `A` | Number, default: `0` |
+| `B` | Number, default: `1` |
 
 ### `set [NAME] at path [PATH] to JSON [VALUE]`
 
@@ -597,3 +681,9 @@ Registration uses the optional editor API available when the extension instance 
 ## Projection from persistent source documents
 
 The opt-in `./document-source` API reads a Document Data source document through its canonical reference and produces a structured runtime value. It uses the shared YAML/JSON codec and retains the original text, comments and line endings in Document Data. Failed parsing or Schema checks leave the previous value untouched; projecting a value never serializes it back over the source. The new `STRUCTURED_DOCUMENT_SOURCE` startup flag defaults to OFF alongside the existing `STRUCTURED_DATA_MVP` gate. Runtime projections are cleared on stop, while the owner's source document remains in SB3 storage. See the [source-document integration guide](docs/document-source.ja.md) for the API, revision guard and Schema reference boundary.
+
+Optional cross-package smoke test after building each repository:
+
+```sh
+node scripts/check-collection-integration.mjs ../turbowarp-structured-data-catalog ../turbowarp-algorithm-trace
+```

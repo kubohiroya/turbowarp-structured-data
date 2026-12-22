@@ -269,6 +269,140 @@ function typeMismatch(message) {
 function indexOutOfRange() {
 	throw new StructuredDataError("INDEX_OUT_OF_RANGE", "Array index is out of range.");
 }
+var LOOP_STATE = "structuredDataLoopState";
+var operations = {
+	parseJson: "write",
+	parseYaml: "write",
+	parseJsonWithSchema: "write",
+	parseYamlWithSchema: "write",
+	copyDocumentTree: "write",
+	setJsonAtPath: "write",
+	copyAtPath: "write",
+	appendJson: "insert",
+	insertJson: "insert",
+	swapItems: "swap",
+	deleteStructuredData: "delete",
+	deleteAtPath: "delete",
+	toJson: "read",
+	toYaml: "read",
+	hasStructuredData: "read",
+	hasPath: "read",
+	getJsonAtPath: "read",
+	getTextAtPath: "read",
+	typeAtPath: "read",
+	keysAtPath: "read",
+	lengthAtPath: "read",
+	forEachAtPath: "read",
+	schemaOf: "read"
+};
+var Observations = class {
+	constructor(registry) {
+		this.registry = registry;
+		this.watches = /* @__PURE__ */ new WeakMap();
+		this.threads = /* @__PURE__ */ new WeakMap();
+		this.nextThread = 0;
+		this.sending = false;
+	}
+	/** Install once before the VM caches primitive methods. Never instrument internal lookups. */
+	install(owner) {
+		for (const opcode of Object.keys(operations)) {
+			const run = owner[opcode].bind(owner);
+			owner[opcode] = (args, util) => {
+				const watches = this.watches.get(util.target);
+				if (!watches?.size || this.sending) return run(args, util);
+				if (opcode === "forEachAtPath" && util.stackFrame["structuredDataLoopState"]) return run(args, util);
+				const input = args;
+				const name = String(input.NAME).trim();
+				const before = this.registry(util.target)?.get(name);
+				const source = opcode === "copyAtPath" ? this.registry(util.target)?.get(String(input.FROM).trim()) : void 0;
+				let failure;
+				try {
+					return run(args, util);
+				} catch (error) {
+					failure = error;
+					throw error;
+				} finally {
+					this.publish(watches, name, util, opcode, input, before, source, failure);
+				}
+			};
+		}
+	}
+	connect(target, scope, sink) {
+		const watches = this.watches.get(target) ?? /* @__PURE__ */ new Set();
+		const watch = {
+			scope: { ...scope },
+			sink
+		};
+		watches.add(watch);
+		this.watches.set(target, watches);
+		this.sending = true;
+		try {
+			this.registry(target)?.forEach((binding, name) => {
+				this.send(watch, {
+					name,
+					op: "snapshot",
+					threadId: "initial",
+					path: "$"
+				}, () => ({
+					afterRevision: String(binding.revision),
+					diff: { value: cloneJson(binding.value) }
+				}));
+			});
+		} finally {
+			this.sending = false;
+		}
+		return () => {
+			watches.delete(watch);
+		};
+	}
+	clear() {
+		this.watches = /* @__PURE__ */ new WeakMap();
+	}
+	send(watch, header, detail) {
+		try {
+			const event = {
+				...watch.scope,
+				...header
+			};
+			if (watch.sink.hasSubscribers(event)) watch.sink.emit(event, detail);
+		} catch {}
+	}
+	publish(watches, name, util, opcode, args, before, source, failure) {
+		this.sending = true;
+		try {
+			const after = this.registry(util.target)?.get(name);
+			const threadId = this.threads.get(util.thread) ?? String(++this.nextThread);
+			this.threads.set(util.thread, threadId);
+			const blockId = util.thread.peekStack?.();
+			const op = operations[opcode];
+			const header = {
+				op,
+				name,
+				threadId,
+				path: String(args.PATH ?? "$"),
+				...blockId ? { blockId } : {}
+			};
+			for (const watch of watches) this.send(watch, header, () => ({
+				...before && { beforeRevision: String(before.revision) },
+				...after && { afterRevision: String(after.revision) },
+				...failure !== void 0 && { error: { code: failure instanceof StructuredDataError ? failure.code : "UNKNOWN" } },
+				diff: {
+					opcode,
+					...op === "swap" && { indices: [Number(args.A), Number(args.B)] },
+					...opcode === "insertJson" && { index: Number(args.INDEX) },
+					...opcode === "copyAtPath" && { from: {
+						name: String(args.FROM).trim(),
+						path: String(args.SOURCE),
+						...source && { revision: String(source.revision) }
+					} },
+					...before !== after && (after ? { value: cloneJson(after.value) } : { deleted: true })
+				}
+			}));
+		} catch {} finally {
+			this.sending = false;
+		}
+	}
+};
 var PARSE_LIMITS$1 = {
 	maxInputBytes: PARSE_LIMITS.maxInputBytes,
 	maxDepth: PARSE_LIMITS.maxDepth,
@@ -312,6 +446,36 @@ function renderYamlDocument(value) {
 		trailingNewline: false,
 		enforceValueLimits: false
 	});
+}
+function checkSize(root) {
+	let count = 0;
+	function visit(value, depth) {
+		if (depth > PARSE_LIMITS$1.maxDepth || ++count > PARSE_LIMITS$1.maxNodes) throw new StructuredDataError("PARSE_LIMIT_EXCEEDED", "Updated value exceeds depth or node limit.");
+		if (value !== null && typeof value === "object") for (const child of Object.values(value)) visit(child, depth + 1);
+	}
+	visit(root, 0);
+}
+function position(raw, max) {
+	const n = typeof raw === "string" && raw.trim() ? Number(raw) : raw;
+	if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > max) throw new StructuredDataError("INDEX_OUT_OF_RANGE", "Expected a zero-based array index.");
+	return n;
+}
+/** Return the original root for a valid identity swap, without issuing a revision. */
+function editArray(root, path, edit) {
+	const array = getAtPath(root, path);
+	if (!Array.isArray(array)) throw new StructuredDataError("TYPE_MISMATCH", "Expected an array.");
+	const next = array.slice();
+	if (edit.kind === "swap") {
+		const a = position(edit.a, array.length - 1);
+		const b = position(edit.b, array.length - 1);
+		if (a === b) return root;
+		next[a] = array[b];
+		next[b] = array[a];
+	} else {
+		const index = edit.kind === "append" ? array.length : position(edit.index, array.length);
+		next.splice(index, 0, edit.value);
+	}
+	return setAtPath(root, path, next);
 }
 var SCHEMA_PROPERTY_TYPES = [
 	"object",
@@ -1280,6 +1444,205 @@ var block_definitions_default = {
 			}
 		},
 		{
+			"opcode": "typeAtPath",
+			"blockType": "REPORTER",
+			"text": "type of [NAME] at [PATH]",
+			"description": "Report the JSON type. A missing path is an error.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "data"
+				},
+				"PATH": {
+					"type": "STRING",
+					"defaultValue": "$",
+					"normalizesTo": "pathSegments"
+				}
+			},
+			"resultType": "string",
+			"effect": "pure",
+			"immutable": true,
+			"errors": [
+				"INVALID_NAME",
+				"DATA_NOT_FOUND",
+				"INVALID_PATH",
+				"PATH_NOT_FOUND",
+				"TYPE_MISMATCH",
+				"INDEX_OUT_OF_RANGE"
+			],
+			"server": {
+				"supported": true,
+				"irOperation": "structuredData.typeAtPath"
+			}
+		},
+		{
+			"opcode": "copyAtPath",
+			"blockType": "COMMAND",
+			"text": "copy [FROM] at [SOURCE] to [NAME] at [PATH]",
+			"description": "Copy an independent snapshot using set semantics.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "data"
+				},
+				"PATH": {
+					"type": "STRING",
+					"defaultValue": "$",
+					"normalizesTo": "pathSegments"
+				},
+				"FROM": {
+					"type": "STRING",
+					"defaultValue": "source"
+				},
+				"SOURCE": {
+					"type": "STRING",
+					"defaultValue": "$",
+					"normalizesTo": "pathSegments"
+				}
+			},
+			"resultType": "void",
+			"effect": "state",
+			"immutable": true,
+			"errors": [
+				"INVALID_NAME",
+				"DATA_NOT_FOUND",
+				"INVALID_PATH",
+				"PATH_NOT_FOUND",
+				"TYPE_MISMATCH",
+				"INDEX_OUT_OF_RANGE",
+				"SCHEMA_VALIDATION_FAILED",
+				"PARSE_LIMIT_EXCEEDED"
+			],
+			"server": {
+				"supported": true,
+				"irOperation": "structuredData.copyAtPath"
+			}
+		},
+		{
+			"opcode": "appendJson",
+			"blockType": "COMMAND",
+			"text": "append JSON [VALUE] to [NAME] at [PATH]",
+			"description": "Append one JSON value to an array.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "data"
+				},
+				"PATH": {
+					"type": "STRING",
+					"defaultValue": "$",
+					"normalizesTo": "pathSegments"
+				},
+				"VALUE": {
+					"type": "STRING",
+					"defaultValue": "1"
+				}
+			},
+			"resultType": "void",
+			"effect": "state",
+			"immutable": true,
+			"errors": [
+				"INVALID_NAME",
+				"DATA_NOT_FOUND",
+				"INVALID_JSON",
+				"INVALID_PATH",
+				"PATH_NOT_FOUND",
+				"TYPE_MISMATCH",
+				"INDEX_OUT_OF_RANGE",
+				"SCHEMA_VALIDATION_FAILED",
+				"PARSE_LIMIT_EXCEEDED"
+			],
+			"server": {
+				"supported": true,
+				"irOperation": "structuredData.appendJson"
+			}
+		},
+		{
+			"opcode": "insertJson",
+			"blockType": "COMMAND",
+			"text": "insert JSON [VALUE] at index [INDEX] in [NAME] at [PATH] (from 0)",
+			"description": "Insert before a zero-based index, including the end.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "data"
+				},
+				"PATH": {
+					"type": "STRING",
+					"defaultValue": "$",
+					"normalizesTo": "pathSegments"
+				},
+				"VALUE": {
+					"type": "STRING",
+					"defaultValue": "1"
+				},
+				"INDEX": {
+					"type": "NUMBER",
+					"defaultValue": 0
+				}
+			},
+			"resultType": "void",
+			"effect": "state",
+			"immutable": true,
+			"errors": [
+				"INVALID_NAME",
+				"DATA_NOT_FOUND",
+				"INVALID_JSON",
+				"INVALID_PATH",
+				"PATH_NOT_FOUND",
+				"TYPE_MISMATCH",
+				"INDEX_OUT_OF_RANGE",
+				"SCHEMA_VALIDATION_FAILED",
+				"PARSE_LIMIT_EXCEEDED"
+			],
+			"server": {
+				"supported": true,
+				"irOperation": "structuredData.insertJson"
+			}
+		},
+		{
+			"opcode": "swapItems",
+			"blockType": "COMMAND",
+			"text": "swap indices [A] and [B] in [NAME] at [PATH] (from 0)",
+			"description": "Swap two zero-based positions atomically.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "data"
+				},
+				"PATH": {
+					"type": "STRING",
+					"defaultValue": "$",
+					"normalizesTo": "pathSegments"
+				},
+				"A": {
+					"type": "NUMBER",
+					"defaultValue": 0
+				},
+				"B": {
+					"type": "NUMBER",
+					"defaultValue": 1
+				}
+			},
+			"resultType": "void",
+			"effect": "state",
+			"immutable": true,
+			"errors": [
+				"INVALID_NAME",
+				"DATA_NOT_FOUND",
+				"INVALID_PATH",
+				"PATH_NOT_FOUND",
+				"TYPE_MISMATCH",
+				"INDEX_OUT_OF_RANGE",
+				"SCHEMA_VALIDATION_FAILED",
+				"PARSE_LIMIT_EXCEEDED"
+			],
+			"server": {
+				"supported": true,
+				"irOperation": "structuredData.swapItems"
+			}
+		},
+		{
 			"opcode": "setJsonAtPath",
 			"blockType": "COMMAND",
 			"text": "set [NAME] at path [PATH] to JSON [VALUE]",
@@ -1881,7 +2244,13 @@ var StructuredDataNamedDataProvider = class {
 		if (signal?.aborted) throw new NamedDataError("NAMED_DATA_ABORTED", "Body resolution was aborted.");
 	}
 };
-var LOOP_STATE = "structuredDataLoopState";
+var japanese = {
+	typeAtPath: "[NAME] の [PATH] の型",
+	copyAtPath: "[FROM] の [SOURCE] を [NAME] の [PATH] にコピーする",
+	appendJson: "[NAME] の [PATH] の末尾に JSON [VALUE] を追加する",
+	insertJson: "[NAME] の [PATH] の [INDEX] 番目に JSON [VALUE] を挿入する（0から）",
+	swapItems: "[NAME] の [PATH] の [A] 番目と [B] 番目を交換する（0から）"
+};
 var blockDefinitions = block_definitions_default.blocks;
 var menuDefinitions = block_definitions_default.menus;
 /** Blocks that only appear while the startup-fixed schema flag is on. */
@@ -1899,6 +2268,10 @@ var SCHEMA_OPCODES = /* @__PURE__ */ new Set([
 /** Blocks that only appear while the startup-fixed document tree flag is on. */
 var DOCUMENT_TREE_OPCODES = /* @__PURE__ */ new Set(["copyDocumentTree"]);
 var StructuredDataExtension = class {
+	observe(target, scope, sink) {
+		if (this.disposed || !this.enabled) throw new StructuredDataError("DATA_NOT_FOUND", "Observation unavailable.");
+		return this.observations.connect(target, scope, sink);
+	}
 	constructor(scratch, enabled = isStructuredDataMvpEnabled(), namedDataEnabled = isNamedDataRegistryMvpEnabled(), schemaEnabled = isStructuredSchemaEnabled(), documentSourceEnabled = isStructuredDocumentSourceEnabled(), documentTreeEnabled = isStructuredDocumentTreeEnabled()) {
 		this.scratch = scratch;
 		this.schemaEnabled = schemaEnabled;
@@ -1910,8 +2283,10 @@ var StructuredDataExtension = class {
 		this.schemaRegistries = /* @__PURE__ */ new WeakMap();
 		this.schemaDrafts = /* @__PURE__ */ new WeakMap();
 		this.iterationStacks = /* @__PURE__ */ new WeakMap();
+		this.observations = new Observations((target) => this.registries.get(target));
 		this.nextRevision = 1;
 		this.enabled = enabled;
+		if (enabled) this.observations.install(this);
 		this.unregisterSourceEditors = registerSourceEditors(this.scratch, enabled ? sourceEditorDefinitions : []);
 		const runtime = this.scratch.vm?.runtime;
 		const onDispose = () => this.clearRuntimeState();
@@ -1927,16 +2302,14 @@ var StructuredDataExtension = class {
 			this.unregisterFixedInputEditors = unregisterFixed;
 			if (namedDataEnabled) {
 				this.namedDataProvider = new StructuredDataNamedDataProvider({ get: (target, name) => this.registries.get(target)?.get(name) });
-				const runtime = this.scratch.vm?.runtime;
 				if (runtime) {
 					this.namedDataRegistry = installNamedDataRegistry(runtime);
 					this.namedDataRegistration = this.namedDataRegistry.registerProvider(this.namedDataProvider, { lifetime: "persistent" });
 					this.unbindNamedDataRegistryLifecycle = bindNamedDataRegistryLifecycle(runtime, this.namedDataRegistry);
-					runtime.on?.("RUNTIME_DISPOSED", onDispose);
 				}
 			}
-			if (this.documentSourceEnabled && !namedDataEnabled) runtime?.on?.("RUNTIME_DISPOSED", onDispose);
-			if (this.documentSourceEnabled || namedDataEnabled) runtime?.on?.("PROJECT_LOADED", onStop);
+			runtime?.on?.("RUNTIME_DISPOSED", onDispose);
+			runtime?.on?.("PROJECT_LOADED", onStop);
 			runtime?.on?.("PROJECT_STOP_ALL", onStop);
 		} catch (error) {
 			this.releaseRuntimeListeners();
@@ -1970,6 +2343,7 @@ var StructuredDataExtension = class {
 	async dispose() {
 		if (this.disposed) return;
 		this.disposed = true;
+		this.observations.clear();
 		for (const projection of this.sourceProjections) projection.dispose();
 		this.sourceProjections.clear();
 		this.releaseRuntimeListeners();
@@ -2044,6 +2418,47 @@ var StructuredDataExtension = class {
 	}
 	hasPath(args, util) {
 		return hasAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH));
+	}
+	typeAtPath(args, util) {
+		const value = getAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH));
+		return value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+	}
+	copyAtPath(args, util) {
+		const source = getAtPath(this.requireData(util.target, args.FROM), this.path(args.SOURCE));
+		const name = this.name(args.NAME);
+		const root = this.requireDataByName(util.target, name);
+		this.commitEdit(util.target, name, setAtPath(root, this.path(args.PATH), source));
+	}
+	appendJson(args, util) {
+		this.edit(args, util, {
+			kind: "append",
+			value: parseJsonDocument(this.scratch.Cast.toString(args.VALUE))
+		});
+	}
+	insertJson(args, util) {
+		this.edit(args, util, {
+			kind: "insert",
+			index: args.INDEX,
+			value: parseJsonDocument(this.scratch.Cast.toString(args.VALUE))
+		});
+	}
+	swapItems(args, util) {
+		this.edit(args, util, {
+			kind: "swap",
+			a: args.A,
+			b: args.B
+		});
+	}
+	edit(args, util, edit) {
+		const name = this.name(args.NAME);
+		const root = this.requireDataByName(util.target, name);
+		const candidate = editArray(root, this.path(args.PATH), edit);
+		if (candidate !== root) this.commitEdit(util.target, name, candidate);
+	}
+	commitEdit(target, name, candidate) {
+		checkSize(candidate);
+		this.assertCandidate(target, name, candidate);
+		this.setBinding(target, name, candidate);
 	}
 	setJsonAtPath(args, util) {
 		const name = this.name(args.NAME);
@@ -2269,6 +2684,7 @@ var StructuredDataExtension = class {
 		return parsePath(this.scratch.Cast.toString(value));
 	}
 	clearRuntimeState() {
+		this.observations.clear();
 		for (const projection of this.sourceProjections) projection.clear();
 		this.namedDataProvider?.clearSession();
 		this.registries = /* @__PURE__ */ new WeakMap();
@@ -2281,7 +2697,7 @@ var StructuredDataExtension = class {
 		return {
 			opcode: block.opcode,
 			blockType: this.scratch.BlockType[block.blockType],
-			text: this.scratch.translate(block.text),
+			text: this.scratch.translate.language?.startsWith("ja") && japanese[block.opcode] ? japanese[block.opcode] : this.scratch.translate(block.text),
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => [name, {
 				type: this.scratch.ArgumentType[argument.type],
 				defaultValue: argument.defaultValue,

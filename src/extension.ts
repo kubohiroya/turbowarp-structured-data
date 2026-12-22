@@ -1,3 +1,5 @@
+import {LOOP_STATE, Observations, type ObservationSink} from './observation.js';
+import {checkSize, editArray} from './collection.js';
 import {isStructuredDocumentSourceEnabled, isStructuredDocumentTreeEnabled} from './config.js';
 import {createDocumentSourceProjection, createReadonlySchemaResolver} from './document-source.js';
 import {copyDocumentTree, parseDocumentTreePositions} from './document-tree.js';
@@ -83,6 +85,14 @@ interface BlockDefinition {
   arguments: Record<string, DefinitionArgument>;
 }
 
+const japanese: Record<string, string> = {
+  typeAtPath: '[NAME] の [PATH] の型',
+  copyAtPath: '[FROM] の [SOURCE] を [NAME] の [PATH] にコピーする',
+  appendJson: '[NAME] の [PATH] の末尾に JSON [VALUE] を追加する',
+  insertJson: '[NAME] の [PATH] の [INDEX] 番目に JSON [VALUE] を挿入する（0から）',
+  swapItems: '[NAME] の [PATH] の [A] 番目と [B] 番目を交換する（0から）'
+};
+
 interface NamedPathArguments {
   NAME: unknown;
   PATH: unknown;
@@ -98,7 +108,6 @@ interface ActiveIteration extends IterationEntry {
   index: number;
 }
 
-const LOOP_STATE = 'structuredDataLoopState';
 const blockDefinitions = definitions.blocks as readonly BlockDefinition[];
 const menuDefinitions = definitions.menus as Readonly<Record<string, MenuDefinition>>;
 
@@ -129,6 +138,13 @@ export class StructuredDataExtension implements TurboWarpExtension {
   private schemaRegistries = new WeakMap<object, Map<string, SchemaEntry>>();
   private schemaDrafts = new WeakMap<object, SchemaDraft>();
   private iterationStacks = new WeakMap<object, ActiveIteration[]>();
+  private readonly observations = new Observations(target => this.registries.get(target));
+
+  public observe(target: object, scope: {targetId: string; cloneId?: string}, sink: ObservationSink): () => void {
+    if (this.disposed || !this.enabled) throw new StructuredDataError('DATA_NOT_FOUND', 'Observation unavailable.');
+    return this.observations.connect(target, scope, sink);
+  }
+
   private nextRevision = 1;
   private readonly namedDataProvider?: StructuredDataNamedDataProvider;
   private readonly namedDataRegistry?: NamedDataRegistryService;
@@ -144,6 +160,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
     private readonly documentTreeEnabled = isStructuredDocumentTreeEnabled()
   ) {
     this.enabled = enabled;
+    if (enabled) this.observations.install(this);
     this.unregisterSourceEditors = registerSourceEditors(this.scratch, enabled ? sourceEditorDefinitions : []);
     const runtime = this.scratch.vm?.runtime;
     const onDispose = () => this.clearRuntimeState();
@@ -157,27 +174,25 @@ export class StructuredDataExtension implements TurboWarpExtension {
     try {
       unregisterFixed = registerFixedInputEditors(this.scratch, enabled ? fixedInputEditorDefinitions : []);
       this.unregisterFixedInputEditors = unregisterFixed;
-    if (namedDataEnabled) {
-      this.namedDataProvider = new StructuredDataNamedDataProvider({
-        get: (target, name) => this.registries.get(target)?.get(name)
-      });
-      const runtime = this.scratch.vm?.runtime;
-      if (runtime) {
-        this.namedDataRegistry = installNamedDataRegistry(runtime);
-        this.namedDataRegistration = this.namedDataRegistry.registerProvider(
-          this.namedDataProvider,
-          {lifetime: 'persistent'}
-        );
-        this.unbindNamedDataRegistryLifecycle = bindNamedDataRegistryLifecycle(
-          runtime,
-          this.namedDataRegistry
-        );
-        runtime.on?.('RUNTIME_DISPOSED', onDispose);
+      if (namedDataEnabled) {
+        this.namedDataProvider = new StructuredDataNamedDataProvider({
+          get: (target, name) => this.registries.get(target)?.get(name)
+        });
+        if (runtime) {
+          this.namedDataRegistry = installNamedDataRegistry(runtime);
+          this.namedDataRegistration = this.namedDataRegistry.registerProvider(
+            this.namedDataProvider,
+            {lifetime: 'persistent'}
+          );
+          this.unbindNamedDataRegistryLifecycle = bindNamedDataRegistryLifecycle(
+            runtime,
+            this.namedDataRegistry
+          );
+        }
       }
-    }
-    if (this.documentSourceEnabled && !namedDataEnabled) runtime?.on?.('RUNTIME_DISPOSED', onDispose);
-    if (this.documentSourceEnabled || namedDataEnabled) runtime?.on?.('PROJECT_LOADED', onStop);
-    runtime?.on?.('PROJECT_STOP_ALL', onStop);
+      runtime?.on?.('RUNTIME_DISPOSED', onDispose);
+      runtime?.on?.('PROJECT_LOADED', onStop);
+      runtime?.on?.('PROJECT_STOP_ALL', onStop);
     } catch (error) {
       this.releaseRuntimeListeners();
       unregisterFixed();
@@ -213,6 +228,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
   public async dispose(): Promise<void> {
     if (this.disposed) return;
     this.disposed = true;
+    this.observations.clear();
     for (const projection of this.sourceProjections) projection.dispose();
     this.sourceProjections.clear();
     this.releaseRuntimeListeners();
@@ -324,6 +340,49 @@ export class StructuredDataExtension implements TurboWarpExtension {
 
   public hasPath(args: NamedPathArguments, util: ScratchBlockUtility): boolean {
     return hasAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH));
+  }
+
+  public typeAtPath(args: NamedPathArguments, util: ScratchBlockUtility): string {
+    const value = getAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH));
+    return value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
+  }
+
+  public copyAtPath(
+    args: NamedPathArguments & {FROM: unknown; SOURCE: unknown}, util: ScratchBlockUtility
+  ): void {
+    const source = getAtPath(this.requireData(util.target, args.FROM), this.path(args.SOURCE));
+    const name = this.name(args.NAME);
+    const root = this.requireDataByName(util.target, name);
+    this.commitEdit(util.target, name, setAtPath(root, this.path(args.PATH), source));
+  }
+
+  public appendJson(args: NamedPathArguments & {VALUE: unknown}, util: ScratchBlockUtility): void {
+    this.edit(args, util, {kind: 'append', value: parseJsonDocument(this.scratch.Cast.toString(args.VALUE))});
+  }
+
+  public insertJson(
+    args: NamedPathArguments & {INDEX: unknown; VALUE: unknown}, util: ScratchBlockUtility
+  ): void {
+    this.edit(args, util, {
+      kind: 'insert', index: args.INDEX, value: parseJsonDocument(this.scratch.Cast.toString(args.VALUE))
+    });
+  }
+
+  public swapItems(args: NamedPathArguments & {A: unknown; B: unknown}, util: ScratchBlockUtility): void {
+    this.edit(args, util, {kind: 'swap', a: args.A, b: args.B});
+  }
+
+  private edit(args: NamedPathArguments, util: ScratchBlockUtility, edit: Parameters<typeof editArray>[2]): void {
+    const name = this.name(args.NAME);
+    const root = this.requireDataByName(util.target, name);
+    const candidate = editArray(root, this.path(args.PATH), edit);
+    if (candidate !== root) this.commitEdit(util.target, name, candidate);
+  }
+
+  private commitEdit(target: object, name: string, candidate: JsonValue): void {
+    checkSize(candidate);
+    this.assertCandidate(target, name, candidate);
+    this.setBinding(target, name, candidate);
   }
 
   public setJsonAtPath(
@@ -678,6 +737,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
   }
 
   private clearRuntimeState(): void {
+    this.observations.clear();
     for (const projection of this.sourceProjections) projection.clear();
     this.namedDataProvider?.clearSession();
     this.registries = new WeakMap();
@@ -691,7 +751,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
     return {
       opcode: block.opcode,
       blockType: this.scratch.BlockType[block.blockType],
-      text: this.scratch.translate(block.text),
+      text: this.scratch.translate.language?.startsWith('ja') && japanese[block.opcode] ? japanese[block.opcode] : this.scratch.translate(block.text),
       arguments: Object.fromEntries(
         Object.entries(block.arguments).map(([name, argument]) => [
           name,
