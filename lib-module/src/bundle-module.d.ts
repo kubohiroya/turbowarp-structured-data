@@ -5,3 +5,4 @@ export type { TurboWarpExtension, ScratchTranslate, ScratchBlockUtility, Scratch
 export declare const bundleModuleMetadata: ExtensionModuleMetadata;
 /** The caller supplies the member host and owns registration and lifetime. */
 export declare function createExtension(scratch: ScratchApi): StructuredDataExtension;
+export type { ObservationSink } from './observation.js';

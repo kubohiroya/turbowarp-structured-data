@@ -18,6 +18,17 @@ try {
 (function (Scratch) {
   'use strict';
 
+var extension_config_default = {
+	id: "kubohiroyastructureddata",
+	slug: "structured-data",
+	name: "Structured Data",
+	description: "Named structured data with JSON/YAML codecs for TurboWarp and server compilation.",
+	author: "Hiroya Kubo",
+	license: "MPL-2.0",
+	docsURI: "https://kubohiroya.github.io/turbowarp-structured-data/",
+	blockIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3QgeD0iNCIgeT0iOCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiByeD0iNiIgZmlsbD0iIzhBNTVENyIvPjxwYXRoIGQ9Ik0xOSAxNWMtMyAwLTIgNy01IDkgMyAyIDIgOSA1IDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjkgMTVjMyAwIDIgNyA1IDktMyAyLTIgOS01IDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjI0IiByPSIyLjIiIGZpbGw9IiNmZmYiLz48L3N2Zz4=",
+	unsandboxed: true
+};
 function isNamedDataSchemaRefEnabled(source = globalThis) {
 	const value = source.__TW_NAMED_DATA_FEATURE_FLAGS__?.NAMED_DATA_SCHEMA_REF;
 	return value === void 0 ? false : value === true || value === "true";
@@ -44,16 +55,370 @@ function isStructuredDocumentTreeEnabled(source = globalThis) {
 	const value = source.STRUCTURED_DOCUMENT_TREE;
 	return value === void 0 ? false : value === true || value === "true";
 }
-var extensionConfig = {
-	id: "kubohiroyastructureddata",
-	slug: "structured-data",
-	name: "Structured Data",
-	description: "Named structured data with JSON/YAML codecs for TurboWarp and server compilation.",
-	author: "Hiroya Kubo",
-	license: "MPL-2.0",
-	unsandboxed: true,
-	docsURI: "https://kubohiroya.github.io/turbowarp-structured-data/",
-	blockIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3QgeD0iNCIgeT0iOCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiByeD0iNiIgZmlsbD0iIzhBNTVENyIvPjxwYXRoIGQ9Ik0xOSAxNWMtMyAwLTIgNy01IDkgMyAyIDIgOSA1IDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjkgMTVjMyAwIDIgNyA1IDktMyAyLTIgOS01IDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjI0IiByPSIyLjIiIGZpbGw9IiNmZmYiLz48L3N2Zz4="
+var extensionConfig = extension_config_default;
+var StructuredDataError = class extends Error {
+	constructor(code, message, details = {}) {
+		super(`${code}: ${message}`);
+		this.name = "StructuredDataError";
+		this.code = code;
+		this.details = details;
+	}
+};
+function parseJson$1(text) {
+	try {
+		const value = JSON.parse(String(text));
+		assertJsonValue(value);
+		return value;
+	} catch (error) {
+		if (error instanceof StructuredDataError) throw error;
+		throw new StructuredDataError("INVALID_JSON", "Input must be valid JSON.");
+	}
+}
+function stringifyJson(value) {
+	if (Array.isArray(value)) return `[${value.map(stringifyJson).join(",")}]`;
+	if (isJsonObject(value)) return `{${Object.keys(value).sort(compareUnicodeCodePoints).map((key) => `${JSON.stringify(key)}:${stringifyJson(value[key])}`).join(",")}}`;
+	return JSON.stringify(value);
+}
+/**
+* Renders a value for the text reporters. A string is returned as is, without JSON quotes or
+* escapes; a number or boolean uses its canonical JSON text. Null, arrays, and objects have no
+* text form and fail instead of becoming an empty or JSON string.
+*/
+function scalarToText(value) {
+	if (typeof value === "string") return value;
+	if (typeof value === "number" || typeof value === "boolean") return stringifyJson(value);
+	return typeMismatch(`Text requires a string, number, or boolean; found ${value === null ? "null" : Array.isArray(value) ? "an array" : "an object"}.`);
+}
+function parsePath(input) {
+	const path = String(input);
+	if (!path.startsWith("$")) invalidPath();
+	const segments = [];
+	let cursor = 1;
+	while (cursor < path.length) {
+		if (path[cursor] === ".") {
+			const match = /^[A-Za-z_][A-Za-z0-9_]*/u.exec(path.slice(cursor + 1));
+			if (!match) invalidPath();
+			segments.push({
+				kind: "key",
+				value: match[0]
+			});
+			cursor += match[0].length + 1;
+			continue;
+		}
+		if (path[cursor] !== "[") invalidPath();
+		cursor += 1;
+		if (path[cursor] === "\"") {
+			const end = scanJsonString(path, cursor);
+			let key;
+			try {
+				key = JSON.parse(path.slice(cursor, end));
+			} catch {
+				invalidPath();
+			}
+			if (typeof key !== "string" || path[end] !== "]") invalidPath();
+			segments.push({
+				kind: "key",
+				value: key
+			});
+			cursor = end + 1;
+			continue;
+		}
+		const match = /^(0|[1-9][0-9]*)\]/u.exec(path.slice(cursor));
+		if (!match) invalidPath();
+		const index = Number(match[1]);
+		if (!Number.isSafeInteger(index)) invalidPath();
+		segments.push({
+			kind: "index",
+			value: index
+		});
+		cursor += match[0].length;
+	}
+	return segments;
+}
+function getAtPath(root, segments) {
+	let current = root;
+	for (const segment of segments) current = readSegment(current, segment);
+	return current;
+}
+function hasAtPath(root, segments) {
+	try {
+		getAtPath(root, segments);
+		return true;
+	} catch (error) {
+		if (error instanceof StructuredDataError && (error.code === "PATH_NOT_FOUND" || error.code === "INDEX_OUT_OF_RANGE")) return false;
+		throw error;
+	}
+}
+function setAtPath(root, segments, replacement) {
+	if (segments.length === 0) return cloneJson(replacement);
+	return updateParent(root, segments, (parent, segment) => {
+		if (segment.kind === "key") {
+			if (!isJsonObject(parent)) typeMismatch("Object path segment requires an object.");
+			return {
+				...parent,
+				[segment.value]: cloneJson(replacement)
+			};
+		}
+		if (!Array.isArray(parent)) typeMismatch("Index path segment requires an array.");
+		if (segment.value >= parent.length) indexOutOfRange();
+		const result = parent.slice();
+		result[segment.value] = cloneJson(replacement);
+		return result;
+	});
+}
+function deleteAtPath(root, segments) {
+	if (segments.length === 0) throw new StructuredDataError("INVALID_PATH", "The root value cannot be deleted.");
+	return updateParent(root, segments, (parent, segment) => {
+		if (segment.kind === "key") {
+			if (!isJsonObject(parent)) typeMismatch("Object path segment requires an object.");
+			if (!Object.hasOwn(parent, segment.value)) pathNotFound();
+			const result = { ...parent };
+			delete result[segment.value];
+			return result;
+		}
+		if (!Array.isArray(parent)) typeMismatch("Index path segment requires an array.");
+		if (segment.value >= parent.length) indexOutOfRange();
+		const result = parent.slice();
+		result.splice(segment.value, 1);
+		return result;
+	});
+}
+function keysAtPath(root, segments) {
+	const value = getAtPath(root, segments);
+	if (!isJsonObject(value)) typeMismatch("Keys require an object.");
+	return Object.keys(value).sort(compareUnicodeCodePoints);
+}
+function lengthAtPath(root, segments) {
+	const value = getAtPath(root, segments);
+	if (!Array.isArray(value)) typeMismatch("Length requires an array.");
+	return value.length;
+}
+function iterationEntries(root, segments, maximum) {
+	if (!Number.isInteger(maximum) || maximum < 1 || maximum > 1e3) throw new StructuredDataError("ITERATION_LIMIT_EXCEEDED", "Maximum must be from 1 to 1000.");
+	const value = getAtPath(root, segments);
+	const entries = Array.isArray(value) ? value.map((item, index) => ({
+		key: String(index),
+		value: item
+	})) : isJsonObject(value) ? Object.keys(value).sort(compareUnicodeCodePoints).map((key) => ({
+		key,
+		value: value[key]
+	})) : typeMismatch("Iteration requires an array or object.");
+	if (entries.length > maximum) throw new StructuredDataError("ITERATION_LIMIT_EXCEEDED", `Collection contains ${entries.length} items, above maximum ${maximum}.`);
+	return entries;
+}
+function updateParent(root, segments, update) {
+	const [segment, ...remaining] = segments;
+	if (!segment) return root;
+	if (remaining.length === 0) return update(root, segment);
+	const next = updateParent(readSegment(root, segment), remaining, update);
+	if (segment.kind === "key") {
+		if (!isJsonObject(root)) typeMismatch("Object path segment requires an object.");
+		return {
+			...root,
+			[segment.value]: next
+		};
+	}
+	if (!Array.isArray(root)) typeMismatch("Index path segment requires an array.");
+	const result = root.slice();
+	result[segment.value] = next;
+	return result;
+}
+function readSegment(value, segment) {
+	if (segment.kind === "key") {
+		if (!isJsonObject(value)) typeMismatch("Object path segment requires an object.");
+		if (!Object.hasOwn(value, segment.value)) pathNotFound();
+		return value[segment.value];
+	}
+	if (!Array.isArray(value)) typeMismatch("Index path segment requires an array.");
+	if (segment.value >= value.length) indexOutOfRange();
+	return value[segment.value];
+}
+function cloneJson(value) {
+	if (Array.isArray(value)) return value.map(cloneJson);
+	if (isJsonObject(value)) return Object.fromEntries(Object.keys(value).map((key) => [key, cloneJson(value[key])]));
+	return value;
+}
+function assertJsonValue(value) {
+	if (value === null || typeof value === "string" || typeof value === "boolean") return;
+	if (typeof value === "number" && Number.isFinite(value)) return;
+	if (Array.isArray(value)) {
+		for (const item of value) assertJsonValue(item);
+		return;
+	}
+	if (typeof value === "object") {
+		for (const item of Object.values(value)) assertJsonValue(item);
+		return;
+	}
+	throw new StructuredDataError("INVALID_JSON", "JSON contains an unsupported value.");
+}
+function isJsonObject(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function scanJsonString(path, start) {
+	let escaped = false;
+	for (let index = start + 1; index < path.length; index += 1) {
+		const character = path[index];
+		if (escaped) escaped = false;
+		else if (character === "\\") escaped = true;
+		else if (character === "\"") return index + 1;
+	}
+	invalidPath();
+}
+function compareUnicodeCodePoints(left, right) {
+	const leftPoints = Array.from(left, (character) => character.codePointAt(0));
+	const rightPoints = Array.from(right, (character) => character.codePointAt(0));
+	const length = Math.min(leftPoints.length, rightPoints.length);
+	for (let index = 0; index < length; index += 1) {
+		const difference = leftPoints[index] - rightPoints[index];
+		if (difference !== 0) return difference;
+	}
+	return leftPoints.length - rightPoints.length;
+}
+function invalidPath() {
+	throw new StructuredDataError("INVALID_PATH", "Path does not match the supported syntax.");
+}
+function pathNotFound() {
+	throw new StructuredDataError("PATH_NOT_FOUND", "Path does not exist.");
+}
+function typeMismatch(message) {
+	throw new StructuredDataError("TYPE_MISMATCH", message);
+}
+function indexOutOfRange() {
+	throw new StructuredDataError("INDEX_OUT_OF_RANGE", "Array index is out of range.");
+}
+var LOOP_STATE = "structuredDataLoopState";
+var operations = {
+	parseJson: "write",
+	parseYaml: "write",
+	parseJsonWithSchema: "write",
+	parseYamlWithSchema: "write",
+	copyDocumentTree: "write",
+	setJsonAtPath: "write",
+	copyAtPath: "write",
+	appendJson: "insert",
+	insertJson: "insert",
+	swapItems: "swap",
+	deleteStructuredData: "delete",
+	deleteAtPath: "delete",
+	toJson: "read",
+	toYaml: "read",
+	hasStructuredData: "read",
+	hasPath: "read",
+	getJsonAtPath: "read",
+	getTextAtPath: "read",
+	typeAtPath: "read",
+	keysAtPath: "read",
+	lengthAtPath: "read",
+	forEachAtPath: "read",
+	schemaOf: "read"
+};
+var Observations = class {
+	constructor(registry) {
+		this.registry = registry;
+		this.watches = /* @__PURE__ */ new WeakMap();
+		this.threads = /* @__PURE__ */ new WeakMap();
+		this.nextThread = 0;
+		this.sending = false;
+	}
+	/** Install once before the VM caches primitive methods. Never instrument internal lookups. */
+	install(owner) {
+		for (const opcode of Object.keys(operations)) {
+			const run = owner[opcode].bind(owner);
+			owner[opcode] = (args, util) => {
+				const watches = this.watches.get(util.target);
+				if (!watches?.size || this.sending) return run(args, util);
+				if (opcode === "forEachAtPath" && util.stackFrame["structuredDataLoopState"]) return run(args, util);
+				const input = args;
+				const name = String(input.NAME).trim();
+				const before = this.registry(util.target)?.get(name);
+				const source = opcode === "copyAtPath" ? this.registry(util.target)?.get(String(input.FROM).trim()) : void 0;
+				let failure;
+				try {
+					return run(args, util);
+				} catch (error) {
+					failure = error;
+					throw error;
+				} finally {
+					this.publish(watches, name, util, opcode, input, before, source, failure);
+				}
+			};
+		}
+	}
+	connect(target, scope, sink) {
+		const watches = this.watches.get(target) ?? /* @__PURE__ */ new Set();
+		const watch = {
+			scope: { ...scope },
+			sink
+		};
+		watches.add(watch);
+		this.watches.set(target, watches);
+		this.sending = true;
+		try {
+			this.registry(target)?.forEach((binding, name) => {
+				this.send(watch, {
+					name,
+					op: "snapshot",
+					threadId: "initial",
+					path: "$"
+				}, () => ({
+					afterRevision: String(binding.revision),
+					diff: { value: cloneJson(binding.value) }
+				}));
+			});
+		} finally {
+			this.sending = false;
+		}
+		return () => {
+			watches.delete(watch);
+		};
+	}
+	clear() {
+		this.watches = /* @__PURE__ */ new WeakMap();
+	}
+	send(watch, header, detail) {
+		try {
+			const event = {
+				...watch.scope,
+				...header
+			};
+			if (watch.sink.hasSubscribers(event)) watch.sink.emit(event, detail);
+		} catch {}
+	}
+	publish(watches, name, util, opcode, args, before, source, failure) {
+		this.sending = true;
+		try {
+			const after = this.registry(util.target)?.get(name);
+			const threadId = this.threads.get(util.thread) ?? String(++this.nextThread);
+			this.threads.set(util.thread, threadId);
+			const blockId = util.thread.peekStack?.();
+			const op = operations[opcode];
+			const header = {
+				op,
+				name,
+				threadId,
+				path: String(args.PATH ?? "$"),
+				...blockId ? { blockId } : {}
+			};
+			for (const watch of watches) this.send(watch, header, () => ({
+				...before && { beforeRevision: String(before.revision) },
+				...after && { afterRevision: String(after.revision) },
+				...failure !== void 0 && { error: { code: failure instanceof StructuredDataError ? failure.code : "UNKNOWN" } },
+				diff: {
+					opcode,
+					...op === "swap" && { indices: [Number(args.A), Number(args.B)] },
+					...opcode === "insertJson" && { index: Number(args.INDEX) },
+					...opcode === "copyAtPath" && { from: {
+						name: String(args.FROM).trim(),
+						path: String(args.SOURCE),
+						...source && { revision: String(source.revision) }
+					} },
+					...before !== after && (after ? { value: cloneJson(after.value) } : { deleted: true })
+				}
+			}));
+		} catch {} finally {
+			this.sending = false;
+		}
+	}
 };
 /**
 * Creates a JSON scanner on the given text.
@@ -6384,7 +6749,7 @@ function parseData(source, format = "auto", { jsonObjects = "legacy-fragment" } 
 	const selectedFormat = resolveFormat(source, format);
 	const inputDiagnostic = validateInputSize(source);
 	if (inputDiagnostic !== null) return failure(selectedFormat, inputDiagnostic);
-	return selectedFormat === "json" ? parseJson$1(source, jsonObjects === "json") : parseYaml(source);
+	return selectedFormat === "json" ? parseJson(source, jsonObjects === "json") : parseYaml(source);
 }
 /** Convert only finite, acyclic JSON values through the canonical fragment builder. */
 function fromValue(value, { enforceLimits = true } = {}) {
@@ -6455,7 +6820,7 @@ function renderScalar(value) {
 function formatErrorMessage(error) {
 	return error instanceof Error ? error.message : String(error);
 }
-function parseJson$1(source, nativeJsonObjects = false) {
+function parseJson(source, nativeJsonObjects = false) {
 	const errors = [];
 	const value = parse$1(source, errors, {
 		allowEmptyContent: false,
@@ -6727,236 +7092,6 @@ function stringify(value, indent, ordering, level = 0) {
 	}
 	return JSON.stringify(value);
 }
-var StructuredDataError = class extends Error {
-	constructor(code, message, details = {}) {
-		super(`${code}: ${message}`);
-		this.name = "StructuredDataError";
-		this.code = code;
-		this.details = details;
-	}
-};
-function parseJson(text) {
-	try {
-		const value = JSON.parse(String(text));
-		assertJsonValue(value);
-		return value;
-	} catch (error) {
-		if (error instanceof StructuredDataError) throw error;
-		throw new StructuredDataError("INVALID_JSON", "Input must be valid JSON.");
-	}
-}
-function stringifyJson(value) {
-	if (Array.isArray(value)) return `[${value.map(stringifyJson).join(",")}]`;
-	if (isJsonObject(value)) return `{${Object.keys(value).sort(compareUnicodeCodePoints).map((key) => `${JSON.stringify(key)}:${stringifyJson(value[key])}`).join(",")}}`;
-	return JSON.stringify(value);
-}
-/**
-* Renders a value for the text reporters. A string is returned as is, without JSON quotes or
-* escapes; a number or boolean uses its canonical JSON text. Null, arrays, and objects have no
-* text form and fail instead of becoming an empty or JSON string.
-*/
-function scalarToText(value) {
-	if (typeof value === "string") return value;
-	if (typeof value === "number" || typeof value === "boolean") return stringifyJson(value);
-	return typeMismatch(`Text requires a string, number, or boolean; found ${value === null ? "null" : Array.isArray(value) ? "an array" : "an object"}.`);
-}
-function parsePath(input) {
-	const path = String(input);
-	if (!path.startsWith("$")) invalidPath();
-	const segments = [];
-	let cursor = 1;
-	while (cursor < path.length) {
-		if (path[cursor] === ".") {
-			const match = /^[A-Za-z_][A-Za-z0-9_]*/u.exec(path.slice(cursor + 1));
-			if (!match) invalidPath();
-			segments.push({
-				kind: "key",
-				value: match[0]
-			});
-			cursor += match[0].length + 1;
-			continue;
-		}
-		if (path[cursor] !== "[") invalidPath();
-		cursor += 1;
-		if (path[cursor] === "\"") {
-			const end = scanJsonString(path, cursor);
-			let key;
-			try {
-				key = JSON.parse(path.slice(cursor, end));
-			} catch {
-				invalidPath();
-			}
-			if (typeof key !== "string" || path[end] !== "]") invalidPath();
-			segments.push({
-				kind: "key",
-				value: key
-			});
-			cursor = end + 1;
-			continue;
-		}
-		const match = /^(0|[1-9][0-9]*)\]/u.exec(path.slice(cursor));
-		if (!match) invalidPath();
-		const index = Number(match[1]);
-		if (!Number.isSafeInteger(index)) invalidPath();
-		segments.push({
-			kind: "index",
-			value: index
-		});
-		cursor += match[0].length;
-	}
-	return segments;
-}
-function getAtPath(root, segments) {
-	let current = root;
-	for (const segment of segments) current = readSegment(current, segment);
-	return current;
-}
-function hasAtPath(root, segments) {
-	try {
-		getAtPath(root, segments);
-		return true;
-	} catch (error) {
-		if (error instanceof StructuredDataError && (error.code === "PATH_NOT_FOUND" || error.code === "INDEX_OUT_OF_RANGE")) return false;
-		throw error;
-	}
-}
-function setAtPath(root, segments, replacement) {
-	if (segments.length === 0) return cloneJson(replacement);
-	return updateParent(root, segments, (parent, segment) => {
-		if (segment.kind === "key") {
-			if (!isJsonObject(parent)) typeMismatch("Object path segment requires an object.");
-			return {
-				...parent,
-				[segment.value]: cloneJson(replacement)
-			};
-		}
-		if (!Array.isArray(parent)) typeMismatch("Index path segment requires an array.");
-		if (segment.value >= parent.length) indexOutOfRange();
-		const result = parent.slice();
-		result[segment.value] = cloneJson(replacement);
-		return result;
-	});
-}
-function deleteAtPath(root, segments) {
-	if (segments.length === 0) throw new StructuredDataError("INVALID_PATH", "The root value cannot be deleted.");
-	return updateParent(root, segments, (parent, segment) => {
-		if (segment.kind === "key") {
-			if (!isJsonObject(parent)) typeMismatch("Object path segment requires an object.");
-			if (!Object.hasOwn(parent, segment.value)) pathNotFound();
-			const result = { ...parent };
-			delete result[segment.value];
-			return result;
-		}
-		if (!Array.isArray(parent)) typeMismatch("Index path segment requires an array.");
-		if (segment.value >= parent.length) indexOutOfRange();
-		const result = parent.slice();
-		result.splice(segment.value, 1);
-		return result;
-	});
-}
-function keysAtPath(root, segments) {
-	const value = getAtPath(root, segments);
-	if (!isJsonObject(value)) typeMismatch("Keys require an object.");
-	return Object.keys(value).sort(compareUnicodeCodePoints);
-}
-function lengthAtPath(root, segments) {
-	const value = getAtPath(root, segments);
-	if (!Array.isArray(value)) typeMismatch("Length requires an array.");
-	return value.length;
-}
-function iterationEntries(root, segments, maximum) {
-	if (!Number.isInteger(maximum) || maximum < 1 || maximum > 1e3) throw new StructuredDataError("ITERATION_LIMIT_EXCEEDED", "Maximum must be from 1 to 1000.");
-	const value = getAtPath(root, segments);
-	const entries = Array.isArray(value) ? value.map((item, index) => ({
-		key: String(index),
-		value: item
-	})) : isJsonObject(value) ? Object.keys(value).sort(compareUnicodeCodePoints).map((key) => ({
-		key,
-		value: value[key]
-	})) : typeMismatch("Iteration requires an array or object.");
-	if (entries.length > maximum) throw new StructuredDataError("ITERATION_LIMIT_EXCEEDED", `Collection contains ${entries.length} items, above maximum ${maximum}.`);
-	return entries;
-}
-function updateParent(root, segments, update) {
-	const [segment, ...remaining] = segments;
-	if (!segment) return root;
-	if (remaining.length === 0) return update(root, segment);
-	const next = updateParent(readSegment(root, segment), remaining, update);
-	if (segment.kind === "key") {
-		if (!isJsonObject(root)) typeMismatch("Object path segment requires an object.");
-		return {
-			...root,
-			[segment.value]: next
-		};
-	}
-	if (!Array.isArray(root)) typeMismatch("Index path segment requires an array.");
-	const result = root.slice();
-	result[segment.value] = next;
-	return result;
-}
-function readSegment(value, segment) {
-	if (segment.kind === "key") {
-		if (!isJsonObject(value)) typeMismatch("Object path segment requires an object.");
-		if (!Object.hasOwn(value, segment.value)) pathNotFound();
-		return value[segment.value];
-	}
-	if (!Array.isArray(value)) typeMismatch("Index path segment requires an array.");
-	if (segment.value >= value.length) indexOutOfRange();
-	return value[segment.value];
-}
-function cloneJson(value) {
-	if (Array.isArray(value)) return value.map(cloneJson);
-	if (isJsonObject(value)) return Object.fromEntries(Object.keys(value).map((key) => [key, cloneJson(value[key])]));
-	return value;
-}
-function assertJsonValue(value) {
-	if (value === null || typeof value === "string" || typeof value === "boolean") return;
-	if (typeof value === "number" && Number.isFinite(value)) return;
-	if (Array.isArray(value)) {
-		for (const item of value) assertJsonValue(item);
-		return;
-	}
-	if (typeof value === "object") {
-		for (const item of Object.values(value)) assertJsonValue(item);
-		return;
-	}
-	throw new StructuredDataError("INVALID_JSON", "JSON contains an unsupported value.");
-}
-function isJsonObject(value) {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function scanJsonString(path, start) {
-	let escaped = false;
-	for (let index = start + 1; index < path.length; index += 1) {
-		const character = path[index];
-		if (escaped) escaped = false;
-		else if (character === "\\") escaped = true;
-		else if (character === "\"") return index + 1;
-	}
-	invalidPath();
-}
-function compareUnicodeCodePoints(left, right) {
-	const leftPoints = Array.from(left, (character) => character.codePointAt(0));
-	const rightPoints = Array.from(right, (character) => character.codePointAt(0));
-	const length = Math.min(leftPoints.length, rightPoints.length);
-	for (let index = 0; index < length; index += 1) {
-		const difference = leftPoints[index] - rightPoints[index];
-		if (difference !== 0) return difference;
-	}
-	return leftPoints.length - rightPoints.length;
-}
-function invalidPath() {
-	throw new StructuredDataError("INVALID_PATH", "Path does not match the supported syntax.");
-}
-function pathNotFound() {
-	throw new StructuredDataError("PATH_NOT_FOUND", "Path does not exist.");
-}
-function typeMismatch(message) {
-	throw new StructuredDataError("TYPE_MISMATCH", message);
-}
-function indexOutOfRange() {
-	throw new StructuredDataError("INDEX_OUT_OF_RANGE", "Array index is out of range.");
-}
 var PARSE_LIMITS = {
 	maxInputBytes: PARSE_LIMITS$1.maxInputBytes,
 	maxDepth: PARSE_LIMITS$1.maxDepth,
@@ -7000,6 +7135,36 @@ function renderYamlDocument(value) {
 		trailingNewline: false,
 		enforceValueLimits: false
 	});
+}
+function checkSize(root) {
+	let count = 0;
+	function visit(value, depth) {
+		if (depth > PARSE_LIMITS.maxDepth || ++count > PARSE_LIMITS.maxNodes) throw new StructuredDataError("PARSE_LIMIT_EXCEEDED", "Updated value exceeds depth or node limit.");
+		if (value !== null && typeof value === "object") for (const child of Object.values(value)) visit(child, depth + 1);
+	}
+	visit(root, 0);
+}
+function position(raw, max) {
+	const n = typeof raw === "string" && raw.trim() ? Number(raw) : raw;
+	if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > max) throw new StructuredDataError("INDEX_OUT_OF_RANGE", "Expected a zero-based array index.");
+	return n;
+}
+/** Return the original root for a valid identity swap, without issuing a revision. */
+function editArray(root, path, edit) {
+	const array = getAtPath(root, path);
+	if (!Array.isArray(array)) throw new StructuredDataError("TYPE_MISMATCH", "Expected an array.");
+	const next = array.slice();
+	if (edit.kind === "swap") {
+		const a = position(edit.a, array.length - 1);
+		const b = position(edit.b, array.length - 1);
+		if (a === b) return root;
+		next[a] = array[b];
+		next[b] = array[a];
+	} else {
+		const index = edit.kind === "append" ? array.length : position(edit.index, array.length);
+		next.splice(index, 0, edit.value);
+	}
+	return setAtPath(root, path, next);
 }
 /**
 * A small JSON Schema validator for function arguments and returns. It interprets the schema at run time and
@@ -7149,7 +7314,7 @@ function parseSchemaReference(rawId, rawVersion) {
 function parseSchemaDocument(text, reference) {
 	let document;
 	try {
-		document = parseJson(text);
+		document = parseJson$1(text);
 	} catch {
 		throw new StructuredDataError("INVALID_SCHEMA", "Schema must be valid JSON.", {
 			schemaId: reference.id,
@@ -7891,7 +8056,7 @@ var sourceEditorDefinitions = [
 	{
 		editorId: "json-path-value-source",
 		opcodes: ["setJsonAtPath"],
-		bindings: [sourceBinding("VALUE", jsonValueSchemaBundle, parseJson)]
+		bindings: [sourceBinding("VALUE", jsonValueSchemaBundle, parseJson$1)]
 	}
 ].map(({ editorId, opcodes, bindings }) => ({
 	apiVersion: 1,
@@ -8169,6 +8334,205 @@ var block_definitions_default = {
 			"server": {
 				"supported": true,
 				"irOperation": "structuredData.has"
+			}
+		},
+		{
+			"opcode": "typeAtPath",
+			"blockType": "REPORTER",
+			"text": "type of [NAME] at [PATH]",
+			"description": "Report the JSON type. A missing path is an error.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "data"
+				},
+				"PATH": {
+					"type": "STRING",
+					"defaultValue": "$",
+					"normalizesTo": "pathSegments"
+				}
+			},
+			"resultType": "string",
+			"effect": "pure",
+			"immutable": true,
+			"errors": [
+				"INVALID_NAME",
+				"DATA_NOT_FOUND",
+				"INVALID_PATH",
+				"PATH_NOT_FOUND",
+				"TYPE_MISMATCH",
+				"INDEX_OUT_OF_RANGE"
+			],
+			"server": {
+				"supported": true,
+				"irOperation": "structuredData.typeAtPath"
+			}
+		},
+		{
+			"opcode": "copyAtPath",
+			"blockType": "COMMAND",
+			"text": "copy [FROM] at [SOURCE] to [NAME] at [PATH]",
+			"description": "Copy an independent snapshot using set semantics.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "data"
+				},
+				"PATH": {
+					"type": "STRING",
+					"defaultValue": "$",
+					"normalizesTo": "pathSegments"
+				},
+				"FROM": {
+					"type": "STRING",
+					"defaultValue": "source"
+				},
+				"SOURCE": {
+					"type": "STRING",
+					"defaultValue": "$",
+					"normalizesTo": "pathSegments"
+				}
+			},
+			"resultType": "void",
+			"effect": "state",
+			"immutable": true,
+			"errors": [
+				"INVALID_NAME",
+				"DATA_NOT_FOUND",
+				"INVALID_PATH",
+				"PATH_NOT_FOUND",
+				"TYPE_MISMATCH",
+				"INDEX_OUT_OF_RANGE",
+				"SCHEMA_VALIDATION_FAILED",
+				"PARSE_LIMIT_EXCEEDED"
+			],
+			"server": {
+				"supported": true,
+				"irOperation": "structuredData.copyAtPath"
+			}
+		},
+		{
+			"opcode": "appendJson",
+			"blockType": "COMMAND",
+			"text": "append JSON [VALUE] to [NAME] at [PATH]",
+			"description": "Append one JSON value to an array.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "data"
+				},
+				"PATH": {
+					"type": "STRING",
+					"defaultValue": "$",
+					"normalizesTo": "pathSegments"
+				},
+				"VALUE": {
+					"type": "STRING",
+					"defaultValue": "1"
+				}
+			},
+			"resultType": "void",
+			"effect": "state",
+			"immutable": true,
+			"errors": [
+				"INVALID_NAME",
+				"DATA_NOT_FOUND",
+				"INVALID_JSON",
+				"INVALID_PATH",
+				"PATH_NOT_FOUND",
+				"TYPE_MISMATCH",
+				"INDEX_OUT_OF_RANGE",
+				"SCHEMA_VALIDATION_FAILED",
+				"PARSE_LIMIT_EXCEEDED"
+			],
+			"server": {
+				"supported": true,
+				"irOperation": "structuredData.appendJson"
+			}
+		},
+		{
+			"opcode": "insertJson",
+			"blockType": "COMMAND",
+			"text": "insert JSON [VALUE] at index [INDEX] in [NAME] at [PATH] (from 0)",
+			"description": "Insert before a zero-based index, including the end.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "data"
+				},
+				"PATH": {
+					"type": "STRING",
+					"defaultValue": "$",
+					"normalizesTo": "pathSegments"
+				},
+				"VALUE": {
+					"type": "STRING",
+					"defaultValue": "1"
+				},
+				"INDEX": {
+					"type": "NUMBER",
+					"defaultValue": 0
+				}
+			},
+			"resultType": "void",
+			"effect": "state",
+			"immutable": true,
+			"errors": [
+				"INVALID_NAME",
+				"DATA_NOT_FOUND",
+				"INVALID_JSON",
+				"INVALID_PATH",
+				"PATH_NOT_FOUND",
+				"TYPE_MISMATCH",
+				"INDEX_OUT_OF_RANGE",
+				"SCHEMA_VALIDATION_FAILED",
+				"PARSE_LIMIT_EXCEEDED"
+			],
+			"server": {
+				"supported": true,
+				"irOperation": "structuredData.insertJson"
+			}
+		},
+		{
+			"opcode": "swapItems",
+			"blockType": "COMMAND",
+			"text": "swap indices [A] and [B] in [NAME] at [PATH] (from 0)",
+			"description": "Swap two zero-based positions atomically.",
+			"arguments": {
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "data"
+				},
+				"PATH": {
+					"type": "STRING",
+					"defaultValue": "$",
+					"normalizesTo": "pathSegments"
+				},
+				"A": {
+					"type": "NUMBER",
+					"defaultValue": 0
+				},
+				"B": {
+					"type": "NUMBER",
+					"defaultValue": 1
+				}
+			},
+			"resultType": "void",
+			"effect": "state",
+			"immutable": true,
+			"errors": [
+				"INVALID_NAME",
+				"DATA_NOT_FOUND",
+				"INVALID_PATH",
+				"PATH_NOT_FOUND",
+				"TYPE_MISMATCH",
+				"INDEX_OUT_OF_RANGE",
+				"SCHEMA_VALIDATION_FAILED",
+				"PARSE_LIMIT_EXCEEDED"
+			],
+			"server": {
+				"supported": true,
+				"irOperation": "structuredData.swapItems"
 			}
 		},
 		{
@@ -9132,7 +9496,13 @@ var StructuredDataNamedDataProvider = class {
 		if (signal?.aborted) throw new NamedDataError("NAMED_DATA_ABORTED", "Body resolution was aborted.");
 	}
 };
-var LOOP_STATE = "structuredDataLoopState";
+var japanese = {
+	typeAtPath: "[NAME] の [PATH] の型",
+	copyAtPath: "[FROM] の [SOURCE] を [NAME] の [PATH] にコピーする",
+	appendJson: "[NAME] の [PATH] の末尾に JSON [VALUE] を追加する",
+	insertJson: "[NAME] の [PATH] の [INDEX] 番目に JSON [VALUE] を挿入する（0から）",
+	swapItems: "[NAME] の [PATH] の [A] 番目と [B] 番目を交換する（0から）"
+};
 var blockDefinitions = block_definitions_default.blocks;
 var menuDefinitions = block_definitions_default.menus;
 /** Blocks that only appear while the startup-fixed schema flag is on. */
@@ -9150,6 +9520,10 @@ var SCHEMA_OPCODES = /* @__PURE__ */ new Set([
 /** Blocks that only appear while the startup-fixed document tree flag is on. */
 var DOCUMENT_TREE_OPCODES = /* @__PURE__ */ new Set(["copyDocumentTree"]);
 var StructuredDataExtension = class {
+	observe(target, scope, sink) {
+		if (this.disposed || !this.enabled) throw new StructuredDataError("DATA_NOT_FOUND", "Observation unavailable.");
+		return this.observations.connect(target, scope, sink);
+	}
 	constructor(scratch, enabled = isStructuredDataMvpEnabled(), namedDataEnabled = isNamedDataRegistryMvpEnabled(), schemaEnabled = isStructuredSchemaEnabled(), documentSourceEnabled = isStructuredDocumentSourceEnabled(), documentTreeEnabled = isStructuredDocumentTreeEnabled()) {
 		this.scratch = scratch;
 		this.schemaEnabled = schemaEnabled;
@@ -9161,8 +9535,11 @@ var StructuredDataExtension = class {
 		this.schemaRegistries = /* @__PURE__ */ new WeakMap();
 		this.schemaDrafts = /* @__PURE__ */ new WeakMap();
 		this.iterationStacks = /* @__PURE__ */ new WeakMap();
+		this.observations = new Observations((target) => this.registries.get(target));
 		this.nextRevision = 1;
 		this.enabled = enabled;
+		if (enabled) this.scratch.translate?.setup?.({ ja: Object.fromEntries(blockDefinitions.flatMap(({ opcode, text }) => japanese[opcode] ? [["_" + text, japanese[opcode]]] : [])) });
+		if (enabled) this.observations.install(this);
 		this.unregisterSourceEditors = registerSourceEditors(this.scratch, enabled ? sourceEditorDefinitions : []);
 		const runtime = this.scratch.vm?.runtime;
 		const onDispose = () => this.clearRuntimeState();
@@ -9178,16 +9555,14 @@ var StructuredDataExtension = class {
 			this.unregisterFixedInputEditors = unregisterFixed;
 			if (namedDataEnabled) {
 				this.namedDataProvider = new StructuredDataNamedDataProvider({ get: (target, name) => this.registries.get(target)?.get(name) });
-				const runtime = this.scratch.vm?.runtime;
 				if (runtime) {
 					this.namedDataRegistry = installNamedDataRegistry(runtime);
 					this.namedDataRegistration = this.namedDataRegistry.registerProvider(this.namedDataProvider, { lifetime: "persistent" });
 					this.unbindNamedDataRegistryLifecycle = bindNamedDataRegistryLifecycle(runtime, this.namedDataRegistry);
-					runtime.on?.("RUNTIME_DISPOSED", onDispose);
 				}
 			}
-			if (this.documentSourceEnabled && !namedDataEnabled) runtime?.on?.("RUNTIME_DISPOSED", onDispose);
-			if (this.documentSourceEnabled || namedDataEnabled) runtime?.on?.("PROJECT_LOADED", onStop);
+			runtime?.on?.("RUNTIME_DISPOSED", onDispose);
+			runtime?.on?.("PROJECT_LOADED", onStop);
 			runtime?.on?.("PROJECT_STOP_ALL", onStop);
 		} catch (error) {
 			this.releaseRuntimeListeners();
@@ -9221,6 +9596,7 @@ var StructuredDataExtension = class {
 	async dispose() {
 		if (this.disposed) return;
 		this.disposed = true;
+		this.observations.clear();
 		for (const projection of this.sourceProjections) projection.dispose();
 		this.sourceProjections.clear();
 		this.releaseRuntimeListeners();
@@ -9296,9 +9672,50 @@ var StructuredDataExtension = class {
 	hasPath(args, util) {
 		return hasAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH));
 	}
+	typeAtPath(args, util) {
+		const value = getAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH));
+		return value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+	}
+	copyAtPath(args, util) {
+		const source = getAtPath(this.requireData(util.target, args.FROM), this.path(args.SOURCE));
+		const name = this.name(args.NAME);
+		const root = this.requireDataByName(util.target, name);
+		this.commitEdit(util.target, name, setAtPath(root, this.path(args.PATH), source));
+	}
+	appendJson(args, util) {
+		this.edit(args, util, {
+			kind: "append",
+			value: parseJsonDocument(this.scratch.Cast.toString(args.VALUE))
+		});
+	}
+	insertJson(args, util) {
+		this.edit(args, util, {
+			kind: "insert",
+			index: args.INDEX,
+			value: parseJsonDocument(this.scratch.Cast.toString(args.VALUE))
+		});
+	}
+	swapItems(args, util) {
+		this.edit(args, util, {
+			kind: "swap",
+			a: args.A,
+			b: args.B
+		});
+	}
+	edit(args, util, edit) {
+		const name = this.name(args.NAME);
+		const root = this.requireDataByName(util.target, name);
+		const candidate = editArray(root, this.path(args.PATH), edit);
+		if (candidate !== root) this.commitEdit(util.target, name, candidate);
+	}
+	commitEdit(target, name, candidate) {
+		checkSize(candidate);
+		this.assertCandidate(target, name, candidate);
+		this.setBinding(target, name, candidate);
+	}
 	setJsonAtPath(args, util) {
 		const name = this.name(args.NAME);
-		const updated = setAtPath(this.requireDataByName(util.target, name), this.path(args.PATH), parseJson(this.scratch.Cast.toString(args.VALUE)));
+		const updated = setAtPath(this.requireDataByName(util.target, name), this.path(args.PATH), parseJson$1(this.scratch.Cast.toString(args.VALUE)));
 		this.assertCandidate(util.target, name, updated);
 		this.setBinding(util.target, name, updated);
 	}
@@ -9520,6 +9937,7 @@ var StructuredDataExtension = class {
 		return parsePath(this.scratch.Cast.toString(value));
 	}
 	clearRuntimeState() {
+		this.observations.clear();
 		for (const projection of this.sourceProjections) projection.clear();
 		this.namedDataProvider?.clearSession();
 		this.registries = /* @__PURE__ */ new WeakMap();

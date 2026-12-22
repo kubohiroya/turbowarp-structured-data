@@ -8,6 +8,8 @@
   "localizedReadmes": {
     "ja": "README.ja.md"
   },
+  "blockIcon": "assets/block-icon.svg",
+  "sharedSiteHeader": "https://kubohiroya.github.io/turbowarp-plus-site-header/dist/auto.js",
   "node": {
     "minimum": "24"
   },
@@ -23,6 +25,9 @@
     "Keep package metadata aligned with turbowarp-structured-data.",
     "Keep LICENSE as the full Mozilla Public License 2.0 text unless policy records an exception.",
     "Keep README.md as the canonical English entrypoint and README.ja.md for Japanese content.",
+    "Keep the existing display name Structured Data and extension ID for saved projects.",
+    "Use the dependency-aware Vite build. The dependency-free extension-build profile does not apply.",
+    "Generate the complete English block reference and verify the Japanese guide links.",
     "Run pnpm run check before publishing generated artifacts."
   ]
 }

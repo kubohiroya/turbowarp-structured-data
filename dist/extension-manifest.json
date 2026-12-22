@@ -50,6 +50,43 @@
       }
     },
     {
+      "opcode": "appendJson",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING"
+        },
+        {
+          "id": "PATH",
+          "type": "STRING",
+          "normalizesTo": "pathSegments"
+        },
+        {
+          "id": "VALUE",
+          "type": "STRING"
+        }
+      ],
+      "resultType": "void",
+      "effect": "state",
+      "immutable": true,
+      "errors": [
+        "INVALID_NAME",
+        "DATA_NOT_FOUND",
+        "INVALID_JSON",
+        "INVALID_PATH",
+        "PATH_NOT_FOUND",
+        "TYPE_MISMATCH",
+        "INDEX_OUT_OF_RANGE",
+        "SCHEMA_VALIDATION_FAILED",
+        "PARSE_LIMIT_EXCEEDED"
+      ],
+      "server": {
+        "supported": true,
+        "irOperation": "structuredData.appendJson"
+      }
+    },
+    {
       "opcode": "beginSchema",
       "blockType": "COMMAND",
       "arguments": [
@@ -90,6 +127,47 @@
       "server": {
         "supported": true,
         "irOperation": "structuredData.commitSchema"
+      }
+    },
+    {
+      "opcode": "copyAtPath",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "FROM",
+          "type": "STRING"
+        },
+        {
+          "id": "NAME",
+          "type": "STRING"
+        },
+        {
+          "id": "PATH",
+          "type": "STRING",
+          "normalizesTo": "pathSegments"
+        },
+        {
+          "id": "SOURCE",
+          "type": "STRING",
+          "normalizesTo": "pathSegments"
+        }
+      ],
+      "resultType": "void",
+      "effect": "state",
+      "immutable": true,
+      "errors": [
+        "INVALID_NAME",
+        "DATA_NOT_FOUND",
+        "INVALID_PATH",
+        "PATH_NOT_FOUND",
+        "TYPE_MISMATCH",
+        "INDEX_OUT_OF_RANGE",
+        "SCHEMA_VALIDATION_FAILED",
+        "PARSE_LIMIT_EXCEEDED"
+      ],
+      "server": {
+        "supported": true,
+        "irOperation": "structuredData.copyAtPath"
       }
     },
     {
@@ -500,6 +578,47 @@
       }
     },
     {
+      "opcode": "insertJson",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "INDEX",
+          "type": "NUMBER"
+        },
+        {
+          "id": "NAME",
+          "type": "STRING"
+        },
+        {
+          "id": "PATH",
+          "type": "STRING",
+          "normalizesTo": "pathSegments"
+        },
+        {
+          "id": "VALUE",
+          "type": "STRING"
+        }
+      ],
+      "resultType": "void",
+      "effect": "state",
+      "immutable": true,
+      "errors": [
+        "INVALID_NAME",
+        "DATA_NOT_FOUND",
+        "INVALID_JSON",
+        "INVALID_PATH",
+        "PATH_NOT_FOUND",
+        "TYPE_MISMATCH",
+        "INDEX_OUT_OF_RANGE",
+        "SCHEMA_VALIDATION_FAILED",
+        "PARSE_LIMIT_EXCEEDED"
+      ],
+      "server": {
+        "supported": true,
+        "irOperation": "structuredData.insertJson"
+      }
+    },
+    {
       "opcode": "keysAtPath",
       "blockType": "REPORTER",
       "arguments": [
@@ -743,6 +862,46 @@
       }
     },
     {
+      "opcode": "swapItems",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "A",
+          "type": "NUMBER"
+        },
+        {
+          "id": "B",
+          "type": "NUMBER"
+        },
+        {
+          "id": "NAME",
+          "type": "STRING"
+        },
+        {
+          "id": "PATH",
+          "type": "STRING",
+          "normalizesTo": "pathSegments"
+        }
+      ],
+      "resultType": "void",
+      "effect": "state",
+      "immutable": true,
+      "errors": [
+        "INVALID_NAME",
+        "DATA_NOT_FOUND",
+        "INVALID_PATH",
+        "PATH_NOT_FOUND",
+        "TYPE_MISMATCH",
+        "INDEX_OUT_OF_RANGE",
+        "SCHEMA_VALIDATION_FAILED",
+        "PARSE_LIMIT_EXCEEDED"
+      ],
+      "server": {
+        "supported": true,
+        "irOperation": "structuredData.swapItems"
+      }
+    },
+    {
       "opcode": "toJson",
       "blockType": "REPORTER",
       "arguments": [
@@ -782,6 +941,36 @@
       "server": {
         "supported": true,
         "irOperation": "structuredData.toYaml"
+      }
+    },
+    {
+      "opcode": "typeAtPath",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING"
+        },
+        {
+          "id": "PATH",
+          "type": "STRING",
+          "normalizesTo": "pathSegments"
+        }
+      ],
+      "resultType": "string",
+      "effect": "pure",
+      "immutable": true,
+      "errors": [
+        "INVALID_NAME",
+        "DATA_NOT_FOUND",
+        "INVALID_PATH",
+        "PATH_NOT_FOUND",
+        "TYPE_MISMATCH",
+        "INDEX_OUT_OF_RANGE"
+      ],
+      "server": {
+        "supported": true,
+        "irOperation": "structuredData.typeAtPath"
       }
     }
   ],

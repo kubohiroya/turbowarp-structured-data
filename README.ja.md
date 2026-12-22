@@ -48,7 +48,7 @@ structured-data providerはnamed-data 0.4.0を介してbindingの任意の`schem
 
 `STRUCTURED_SCHEMA`は独立した起動時固定flagで、既定`false`です。拡張の読み込み前に
 `globalThis.STRUCTURED_SCHEMA = true`を設定するとSchema関連の9 blockが追加されます。OFFのままなら
-公開blockは中核の19個（`STRUCTURED_DOCUMENT_TREE`有効時は20個）で意味論も変わらず、保存済みprojectがSchema blockを呼んだ場合は暗黙に無視せず
+公開blockは中核の24個（`STRUCTURED_DOCUMENT_TREE`有効時は25個）で意味論も変わらず、保存済みprojectがSchema blockを呼んだ場合は暗黙に無視せず
 `INVALID_SCHEMA`で失敗します。既存bindingはschemaRefを要求しないため、flagをOFFにして再読込すれば即時rollbackできます。
 
 Schemaは`@kubohiroya/turbowarp-named-functions/composition`の`validateAgainstSchema`で解釈します。
@@ -83,6 +83,24 @@ to JSON [config]
 使用できるpathは`$`、`$.users[0].profile.name`、`$["key.with.dots"]`です。dot keyは`[A-Za-z_][A-Za-z0-9_]*`、indexは0以上の10進整数です。wildcard、slice、filter、再帰探索、式評価は拒否します。
 
 `set`のreplacementはJSON形式です。root置換、既存array要素の置換、親が存在するobject keyの追加を許可します。中間container生成やarray appendは行いません。array要素削除は後続要素を左へ詰め、root削除は禁止です。
+
+### 型・コピー・配列の5ブロックと観測
+
+Scratchリストの1番目は、ここでは添字0です。配列 data の初期値を `[3,1]` とし、
+パス `$` で末尾にJSONの2を追加、添字0に0を挿入、添字1と2を交換すると
+`[0,1,3,2]` になります。挿入位置には長さと同じ値も指定できます。
+同じ位置の交換は範囲を確認し、版を維持します。
+型取得は string、number、boolean、null、array、object を返し、パスの欠落はエラーです。
+同じターゲット内のコピーは更新前の値を使い、親子のパスが重なっても独立した値を作ります。
+コピー・配列操作は深さ、値の数、指定済みのSchemaを検証してから一度だけ反映します。
+
+ホストで先にセッションを購読し、`const off = extension.observe(target, {targetId}, session)`
+を呼びます。クローンではcloneIdも指定します。解除は `off()` で、停止・作品読込・破棄時にも解除します。
+初期値と版を受け取った後、取得・存在確認・長さ・反復開始は各1回の読み取りとして扱います。
+反復中のローカルな値取得、内部検証は対象外です。観察画面は通知された値を使います。
+解析・置換・コピー・挿入・交換・削除は各1イベントで、コピー元の名前・パス・版はコピー先のイベントに含みます。
+失敗時は版を進めません。変更後は diff.value にルート全体、削除時は diff.deleted を渡します。
+購読処理は同期・読み取り専用です。VMの復元や永続保存は行いません。
 
 ## 反復とerror
 
@@ -232,3 +250,11 @@ Schemaが記述する契約の根拠は実getInfoの宣言と既存の純粋なr
 登録は拡張インスタンスの構築時に存在する任意の editor API を使用します。後からの API 追加や差し替えには自動追従しません。起動設定を変更した場合は GUI を再読み込みし、拡張インスタンスを再構築してください。
 
 原文を正本として保持し構造化データへ変換する API と Schema の読み取り境界は [文書原文からの投影](docs/document-source.ja.md) を参照してください。
+
+## 結合テスト
+
+各パッケージをビルド後、次のコマンドでカタログの配列、整列結果、操作イベント、棒グラフを照合できます。第3引数を省略すると可視化の照合だけを省きます。
+
+```sh
+node scripts/check-collection-integration.mjs ../turbowarp-structured-data-catalog ../turbowarp-algorithm-trace ../turbowarp-structured-data-visualizer
+```
