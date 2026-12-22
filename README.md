@@ -685,5 +685,5 @@ The opt-in `./document-source` API reads a Document Data source document through
 Optional cross-package smoke test after building each repository:
 
 ```sh
-node scripts/check-collection-integration.mjs ../turbowarp-structured-data-catalog ../turbowarp-algorithm-trace
+node scripts/check-collection-integration.mjs ../turbowarp-structured-data-catalog ../turbowarp-algorithm-trace ../turbowarp-structured-data-visualizer
 ```

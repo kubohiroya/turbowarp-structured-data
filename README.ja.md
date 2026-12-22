@@ -250,3 +250,11 @@ Schemaが記述する契約の根拠は実getInfoの宣言と既存の純粋なr
 登録は拡張インスタンスの構築時に存在する任意の editor API を使用します。後からの API 追加や差し替えには自動追従しません。起動設定を変更した場合は GUI を再読み込みし、拡張インスタンスを再構築してください。
 
 原文を正本として保持し構造化データへ変換する API と Schema の読み取り境界は [文書原文からの投影](docs/document-source.ja.md) を参照してください。
+
+## 結合テスト
+
+各パッケージをビルド後、次のコマンドでカタログの配列、整列結果、操作イベント、棒グラフを照合できます。第3引数を省略すると可視化の照合だけを省きます。
+
+```sh
+node scripts/check-collection-integration.mjs ../turbowarp-structured-data-catalog ../turbowarp-algorithm-trace ../turbowarp-structured-data-visualizer
+```

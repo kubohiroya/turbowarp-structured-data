@@ -7,9 +7,14 @@ import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import {createExtension} from '../lib-module/src/bundle-module.js';
 
-const [catalogRoot, traceRoot] = process.argv.slice(2);
+const [catalogRoot, traceRoot, visualizerRoot] = process.argv.slice(2);
 if (!catalogRoot || !traceRoot) throw Error('Expected paths to the built catalog and algorithm-trace');
-const moduleAt = root => import(pathToFileURL(resolve(root, 'dist/index.js')).href);
+const moduleAt = (root, entry = '.') => {
+  const metadata = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+  const exported = metadata.exports[entry];
+  const path = typeof exported === 'string' ? exported : exported.import;
+  return import(pathToFileURL(resolve(root, path)).href);
+};
 const {Catalog} = await moduleAt(catalogRoot);
 const {getTraceHub} = await moduleAt(traceRoot);
 const example = name => readFileSync(resolve(catalogRoot, 'examples', name), 'utf8');
@@ -19,10 +24,11 @@ const initial = catalog.initial('array', '1.0.0');
 const runtime = {on() {}, off() {}};
 const util = {thread: {}, target: {}, stackFrame: {}, startBranch() {}};
 globalThis.STRUCTURED_DATA_MVP = true;
-const extension = createExtension({
+const host = {
   vm: {runtime}, BlockType: {}, ArgumentType: {}, translate: String,
   Cast: {toString: String, toNumber: Number, toBoolean: Boolean}
-});
+};
+const extension = createExtension(host);
 const root = {NAME: 'data', PATH: '$'};
 const reset = () => extension.parseJson({...root, TEXT: JSON.stringify(initial)}, util);
 const read = i => Number(extension.getTextAtPath({...root, PATH: '$[' + i + ']'}, util));
@@ -50,6 +56,15 @@ assert.equal(events.filter(event => event.op === 'read').length, 13);
 assert.deepEqual(events[0].diff.value, initial);
 assert.deepEqual(events.map(event => event.sequence), events.map((_,i) => i+1));
 off();
+if (visualizerRoot) {
+  const visualizer = (await moduleAt(visualizerRoot, './bundle-module')).createExtension(host);
+  const values = {VALUES: extension.toJson(root, util)};
+  assert.equal(visualizer.arrayBars(values).length, baseline.length);
+  const svg = visualizer.arraySvg(values);
+  assert.equal(svg.match(/<rect /g)?.length, baseline.length);
+  baseline.forEach((value, i) => assert(svg.includes('<title>[' + i + '] ' + value + '</title>')));
+  console.log('Visualizer: text and SVG bars reflect the sorted array.');
+}
 hub.dispose();
 await extension.dispose();
 console.log('Catalog → structured data → trace: same result, 1 snapshot, 13 reads, 3 swaps.');
