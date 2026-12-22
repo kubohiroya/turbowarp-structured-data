@@ -18,6 +18,17 @@ try {
 (function (Scratch) {
   'use strict';
 
+var extension_config_default = {
+	id: "kubohiroyastructureddata",
+	slug: "structured-data",
+	name: "Structured Data",
+	description: "Named structured data with JSON/YAML codecs for TurboWarp and server compilation.",
+	author: "Hiroya Kubo",
+	license: "MPL-2.0",
+	docsURI: "https://kubohiroya.github.io/turbowarp-structured-data/",
+	blockIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3QgeD0iNCIgeT0iOCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiByeD0iNiIgZmlsbD0iIzhBNTVENyIvPjxwYXRoIGQ9Ik0xOSAxNWMtMyAwLTIgNy01IDkgMyAyIDIgOSA1IDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjkgMTVjMyAwIDIgNyA1IDktMyAyLTIgOS01IDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjI0IiByPSIyLjIiIGZpbGw9IiNmZmYiLz48L3N2Zz4=",
+	unsandboxed: true
+};
 function isNamedDataSchemaRefEnabled(source = globalThis) {
 	const value = source.__TW_NAMED_DATA_FEATURE_FLAGS__?.NAMED_DATA_SCHEMA_REF;
 	return value === void 0 ? false : value === true || value === "true";
@@ -44,17 +55,7 @@ function isStructuredDocumentTreeEnabled(source = globalThis) {
 	const value = source.STRUCTURED_DOCUMENT_TREE;
 	return value === void 0 ? false : value === true || value === "true";
 }
-var extensionConfig = {
-	id: "kubohiroyastructureddata",
-	slug: "structured-data",
-	name: "Structured Data",
-	description: "Named structured data with JSON/YAML codecs for TurboWarp and server compilation.",
-	author: "Hiroya Kubo",
-	license: "MPL-2.0",
-	unsandboxed: true,
-	docsURI: "https://kubohiroya.github.io/turbowarp-structured-data/",
-	blockIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3QgeD0iNCIgeT0iOCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiByeD0iNiIgZmlsbD0iIzhBNTVENyIvPjxwYXRoIGQ9Ik0xOSAxNWMtMyAwLTIgNy01IDkgMyAyIDIgOSA1IDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjkgMTVjMyAwIDIgNyA1IDktMyAyLTIgOS01IDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjI0IiByPSIyLjIiIGZpbGw9IiNmZmYiLz48L3N2Zz4="
-};
+var extensionConfig = extension_config_default;
 var StructuredDataError = class extends Error {
 	constructor(code, message, details = {}) {
 		super(`${code}: ${message}`);
@@ -9537,6 +9538,7 @@ var StructuredDataExtension = class {
 		this.observations = new Observations((target) => this.registries.get(target));
 		this.nextRevision = 1;
 		this.enabled = enabled;
+		if (enabled) this.scratch.translate?.setup?.({ ja: Object.fromEntries(blockDefinitions.flatMap(({ opcode, text }) => japanese[opcode] ? [["_" + text, japanese[opcode]]] : [])) });
 		if (enabled) this.observations.install(this);
 		this.unregisterSourceEditors = registerSourceEditors(this.scratch, enabled ? sourceEditorDefinitions : []);
 		const runtime = this.scratch.vm?.runtime;
@@ -9948,7 +9950,7 @@ var StructuredDataExtension = class {
 		return {
 			opcode: block.opcode,
 			blockType: this.scratch.BlockType[block.blockType],
-			text: this.scratch.translate.language?.startsWith("ja") && japanese[block.opcode] ? japanese[block.opcode] : this.scratch.translate(block.text),
+			text: this.scratch.translate(block.text),
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => [name, {
 				type: this.scratch.ArgumentType[argument.type],
 				defaultValue: argument.defaultValue,

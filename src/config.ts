@@ -1,3 +1,5 @@
+import settings from './extension-config.json' with {type: 'json'};
+
 export const STRUCTURED_DATA_MVP_DEFAULT = false;
 export const NAMED_DATA_REGISTRY_MVP_DEFAULT = false;
 export const NAMED_DATA_SCHEMA_REF_DEFAULT = false;
@@ -54,15 +56,4 @@ export function isStructuredDocumentTreeEnabled(
   return value === undefined ? STRUCTURED_DOCUMENT_TREE_DEFAULT : value === true || value === 'true';
 }
 
-export const extensionConfig = {
-  id: 'kubohiroyastructureddata',
-  slug: 'structured-data',
-  name: 'Structured Data',
-  description: 'Named structured data with JSON/YAML codecs for TurboWarp and server compilation.',
-  author: 'Hiroya Kubo',
-  license: 'MPL-2.0',
-  unsandboxed: true,
-  docsURI: 'https://kubohiroya.github.io/turbowarp-structured-data/',
-  blockIconURI:
-    'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3QgeD0iNCIgeT0iOCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiByeD0iNiIgZmlsbD0iIzhBNTVENyIvPjxwYXRoIGQ9Ik0xOSAxNWMtMyAwLTIgNy01IDkgMyAyIDIgOSA1IDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjkgMTVjMyAwIDIgNyA1IDktMyAyLTIgOS01IDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjI0IiByPSIyLjIiIGZpbGw9IiNmZmYiLz48L3N2Zz4='
-} as const;
+export const extensionConfig = settings;

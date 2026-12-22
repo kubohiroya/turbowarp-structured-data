@@ -257,7 +257,7 @@ set [save] at path [$.name] to JSON ["Mio"]
             <h3>できないこと</h3>
             <ul>
               <li>存在しない親のオブジェクトや配列の自動作成。</li>
-              <li>配列の末尾より後ろへの追加。</li>
+              <li><code>set</code> による配列の拡張。末尾には<a href="../#block-appendJson">追加ブロック</a>を使います。</li>
               <li><code>$</code> の削除（代わりに <code>delete structured data</code> を使います）。</li>
               <li>ワイルドカード、スライス、フィルター、再帰検索、式。</li>
             </ul>
@@ -378,6 +378,14 @@ for each in [shop] at path [$.items] max [100]
               <tr>
                 <td>1か所を変更する</td>
                 <td><a href="../#block-setJsonAtPath"><code>set [ ] at path [ ] to JSON [ ]</code></a>、<a href="../#block-deleteAtPath"><code>delete path [ ] from [ ]</code></a></td>
+              </tr>
+              <tr>
+                <td>型を調べる・値をコピーする</td>
+                <td><a href="../#block-typeAtPath">型を調べる</a>と、null とパスの欠落を区別できます。<a href="../#block-copyAtPath">コピー</a>は同じスプライト内で変更前の値を複製します。</td>
+              </tr>
+              <tr>
+                <td>配列の項目を操作する</td>
+                <td><code>[3,1]</code> の末尾に 2 を<a href="../#block-appendJson">追加</a>し、添字 0 に 0 を<a href="../#block-insertJson">挿入</a>してから添字 1 と 2 を<a href="../#block-swapItems">交換</a>すると、<code>[0,1,3,2]</code> になります。挿入位置には配列の長さも指定できます。同じ添字の交換では版が変わりません。</td>
               </tr>
               <tr>
                 <td>コレクションを調べる</td>

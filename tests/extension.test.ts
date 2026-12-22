@@ -295,3 +295,28 @@ describe('StructuredDataExtension', () => {
     );
   });
 });
+
+it('registers translations with the host, keeps argument IDs and documents all visible opcodes', async () => {
+  const translations: Record<string, Record<string, string>> = {};
+  const translate = Object.assign((text: string) => translations.ja?.['_' + text] ?? text, {
+    setup: (messages: typeof translations) => Object.assign(translations, messages)
+  });
+  const host = {...Scratch, translate: translate as unknown as typeof Scratch.translate};
+  const extension = new StructuredDataExtension(host, true, false, true, false, true);
+  const info = extension.getInfo() as {
+    docsURI: string;
+    blocks: {opcode: string; text: string; arguments: Record<string, unknown>}[];
+  };
+  expect(info.docsURI).toBe('https://kubohiroya.github.io/turbowarp-structured-data/');
+  const {readFile} = await import('node:fs/promises');
+  const page = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
+  expect(info.blocks).toHaveLength(34);
+  for (const block of info.blocks) {
+    expect(page.split('id="block-' + block.opcode + '"')).toHaveLength(2);
+    expect(page).toContain('href="#block-' + block.opcode + '"');
+    if (['typeAtPath', 'copyAtPath', 'appendJson', 'insertJson', 'swapItems'].includes(block.opcode)) {
+      expect(block.text).toMatch(/[ぁ-ん]/u);
+      for (const name of Object.keys(block.arguments)) expect(block.text).toContain('[' + name + ']');
+    }
+  }
+});

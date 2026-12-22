@@ -160,6 +160,11 @@ export class StructuredDataExtension implements TurboWarpExtension {
     private readonly documentTreeEnabled = isStructuredDocumentTreeEnabled()
   ) {
     this.enabled = enabled;
+    // TurboWarp generates IDs for string messages by prefixing the default text with "_".
+    if (enabled) this.scratch.translate?.setup?.({
+      ja: Object.fromEntries(blockDefinitions.flatMap(({opcode, text}) =>
+        japanese[opcode] ? [['_'+text, japanese[opcode]]] : []))
+    });
     if (enabled) this.observations.install(this);
     this.unregisterSourceEditors = registerSourceEditors(this.scratch, enabled ? sourceEditorDefinitions : []);
     const runtime = this.scratch.vm?.runtime;
@@ -751,7 +756,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
     return {
       opcode: block.opcode,
       blockType: this.scratch.BlockType[block.blockType],
-      text: this.scratch.translate.language?.startsWith('ja') && japanese[block.opcode] ? japanese[block.opcode] : this.scratch.translate(block.text),
+      text: this.scratch.translate(block.text),
       arguments: Object.fromEntries(
         Object.entries(block.arguments).map(([name, argument]) => [
           name,

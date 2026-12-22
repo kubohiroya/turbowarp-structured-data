@@ -22,6 +22,8 @@ interface PackageMetadata {
 
 interface RepoPolicy {
   schemaVersion: number;
+  blockIcon: string;
+  sharedSiteHeader: string;
   productName: string;
   packageType: string;
   licensePolicy: string;
@@ -57,7 +59,22 @@ const policy = JSON.parse(await readFile('repo-policy.json', 'utf8')) as RepoPol
 const readme = await readFile(policy.canonicalReadme, 'utf8');
 const readmeJa = await readFile(policy.localizedReadmes.ja, 'utf8');
 const license = await readFile('LICENSE', 'utf8');
-const config = await readFile('src/config.ts', 'utf8');
+const config = JSON.parse(await readFile('src/extension-config.json', 'utf8'));
+const icon = (await readFile(policy.blockIcon, 'utf8')).trim();
+const prefix = 'data:image/svg+xml;base64,';
+if (!config.blockIconURI.startsWith(prefix) ||
+    Buffer.from(config.blockIconURI.slice(prefix.length), 'base64').toString().trim() !== icon ||
+    !icon.startsWith('<svg') || !icon.includes('viewBox=') ||
+    /<script|<foreignObject|\son\w+\s*=|javascript:/iu.test(icon)) {
+  errors.push('Expected the same safe standalone SVG in the package and the block icon');
+}
+for (const page of ['docs/index.html', 'docs/ja/index.html']) {
+  const html = await readFile(page, 'utf8');
+  if (!html.includes(policy.sharedSiteHeader)) errors.push(page + ' must load the family header');
+}
+if (config.docsURI !== 'https://kubohiroya.github.io/turbowarp-structured-data/') {
+  errors.push('docsURI must target the English block reference');
+}
 
 checkPolicy();
 checkPackageMetadata();
@@ -167,13 +184,13 @@ function checkLicense() {
   if (!license.includes('Exhibit A - Source Code Form License Notice')) {
     errors.push('LICENSE must include the MPL-2.0 Exhibit A text');
   }
-  if (!config.includes("license: 'MPL-2.0'")) {
-    errors.push('src/config.ts must expose MPL-2.0 bundle metadata');
+  if (config.license !== 'MPL-2.0') {
+    errors.push('src/extension-config.json must expose MPL-2.0 bundle metadata');
   }
 }
 
 function checkGeneratedArtifacts() {
-  const expectedBundle = `dist/${extractConfigValue('slug')}.js`;
+  const expectedBundle = `dist/${config.slug}.js`;
   if (!packageMetadata.files?.includes('dist/')) errors.push('package.json files must include dist/');
   if (!readme.includes(expectedBundle)) errors.push(`README.md must document ${expectedBundle}`);
 }
@@ -189,14 +206,9 @@ async function checkPackContents() {
   for (const file of policy.requiredFiles) {
     if (!files.has(file)) errors.push(`npm pack must include ${file}`);
   }
+  if (!files.has(policy.blockIcon)) errors.push('npm pack must include the block icon');
   if (!files.has('dist/structured-data.js')) {
     errors.push('npm pack must include the generated extension bundle');
   }
   await access('pnpm-lock.yaml');
-}
-
-function extractConfigValue(key: string): string {
-  const match = config.match(new RegExp(`${key}: '([^']+)'`));
-  if (!match?.[1]) throw new Error(`src/config.ts must define ${key}`);
-  return match[1];
 }

@@ -2,7 +2,7 @@ export interface TurboWarpExtension {
     getInfo(): Record<string, unknown>;
 }
 export interface ScratchTranslate {
-    readonly language?: string;
+    setup?(translations: Record<string, Record<string, string>>): void;
     (text: string): string;
     (message: {
         default: string;
