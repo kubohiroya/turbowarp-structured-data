@@ -1,0 +1,22 @@
+name: Verify published npm archive
+on:
+  push:
+    branches: [verify/npm-0.14.0]
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check public npm against the GitHub Release digest
+        run: |
+          set -eu
+          for delay in 0 15 30 60 60; do
+            sleep "$delay"
+            if npm pack @kubohiroya/turbowarp-structured-data@0.14.0 --ignore-scripts --prefer-online --fetch-retries=0; then
+              echo '1fedc5a58fd3107f2f02c74d200277ecaaf3598fd7e4d630a7ffcb13d814e6a4  kubohiroya-turbowarp-structured-data-0.14.0.tgz' | sha256sum -c -
+              exit 0
+            fi
+          done
+          exit 1
