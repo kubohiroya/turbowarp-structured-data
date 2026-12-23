@@ -10,8 +10,6 @@
     <meta property="og:description" content="Work with JSON and YAML in TurboWarp: named values, safe paths, bounded loops.">
     <meta property="og:url" content="https://kubohiroya.github.io/turbowarp-structured-data/">
     <link rel="canonical" href="https://kubohiroya.github.io/turbowarp-structured-data/">
-    <link rel="alternate" hreflang="en" href="https://kubohiroya.github.io/turbowarp-structured-data/">
-    <link rel="alternate" hreflang="ja" href="https://kubohiroya.github.io/turbowarp-structured-data/ja/">
     <link rel="alternate" hreflang="x-default" href="https://kubohiroya.github.io/turbowarp-structured-data/">
     <link rel="stylesheet" href="./assets/site.css">
     <title>Structured Data — User Guide</title>
@@ -24,9 +22,28 @@
 #extension-block-reference code{white-space:pre-wrap}
 #extension-block-reference a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 </style>
-  </head>
+    <link rel="alternate" hreflang="en" href="https://kubohiroya.github.io/turbowarp-structured-data/">
+  <link rel="alternate" hreflang="ja" href="https://kubohiroya.github.io/turbowarp-structured-data/ja/">
+  <link rel="stylesheet" href="./assets/package-overview.css">
+</head>
   <body>
     <a class="skip-link" href="#content">Skip to content</a>
+<section class="package-overview" data-package-overview aria-labelledby="overview-purpose">
+  <div class="overview-panel">
+    <p class="overview-name">Structured Data</p>
+    <h2 class="overview-purpose" id="overview-purpose">Edit a field in JSON.</h2>
+    <div class="overview-example" role="img" aria-label="Address a field by its path. The sample updates the score to 8 and preserves the profile name.">
+      <span class="overview-value">score</span>
+      <span aria-hidden="true">→</span>
+      <span class="overview-value overview-result">8</span>
+    </div>
+  </div>
+</section>
+<div class="package-overview-guide">
+  <p>Address a field by its path. The sample updates the score to 8 and preserves the profile name.</p>
+  <p><a href="https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=en&amp;project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-structured-data%2Fsamples%2Fedit-json-profile.sb3">Try in the editor</a> · <a href="https://github.com/kubohiroya/turbowarp-structured-data/blob/main/README.md">Usage and requirements</a></p>
+</div>
+
     <header class="site-header">
       <div class="header-inner">
         <a class="brand" href="./" aria-label="Structured Data home">
@@ -677,7 +694,6 @@ for each in [shop] at path [$.items] max [100]
 <!-- END COMPLETE BLOCK REFERENCE -->
   <!-- The shared TurboWarp Plus header. It inserts itself at the top of the
        page in a shadow root, so it cannot disturb the styles below. -->
-  <script type="module"
-          src="https://kubohiroya.github.io/turbowarp-plus-site-header/dist/auto.js"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-plus-site-header@0.2.1/dist/auto.js"></script>
   </body>
 </html>
