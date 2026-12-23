@@ -9422,6 +9422,10 @@ var StructuredDataNamedDataProvider = class {
 		this.openBodies = /* @__PURE__ */ new Set();
 		this.released = false;
 	}
+	listObservationCandidates(scope, context) {
+		if (this.released || scope !== "target" || !context.target || context.signal?.aborted) return [];
+		return this.store.listObservationCandidates?.(context.target) ?? [];
+	}
 	canResolve(reference, representation) {
 		return reference.namespace === this.namespace && reference.kind === this.kind && reference.scope === "target" && (representation === "json" || representation === "yaml");
 	}
@@ -9525,6 +9529,28 @@ var StructuredDataExtension = class {
 		if (this.disposed || !this.enabled) throw new StructuredDataError("DATA_NOT_FOUND", "Observation unavailable.");
 		return this.observations.connect(target, scope, sink);
 	}
+	listObservationCandidates(target) {
+		if (this.disposed || !this.enabled) return [];
+		const candidates = [];
+		for (const [name, { revision, schemaRef }] of this.registries.get(target) ?? []) {
+			const reference = Object.freeze({
+				namespace: STRUCTURED_DATA_NAMESPACE,
+				kind: "structured",
+				scope: "target",
+				name,
+				...schemaRef && { schemaRef: Object.freeze({
+					id: schemaRef.id,
+					version: schemaRef.version
+				}) }
+			});
+			candidates.push(Object.freeze({
+				reference,
+				revision: `${this.observationEpoch}/${revision}`,
+				observable: true
+			}));
+		}
+		return Object.freeze(candidates);
+	}
 	constructor(scratch, enabled = isStructuredDataMvpEnabled(), namedDataEnabled = isNamedDataRegistryMvpEnabled(), schemaEnabled = isStructuredSchemaEnabled(), documentSourceEnabled = isStructuredDocumentSourceEnabled(), documentTreeEnabled = isStructuredDocumentTreeEnabled()) {
 		this.scratch = scratch;
 		this.schemaEnabled = schemaEnabled;
@@ -9537,6 +9563,7 @@ var StructuredDataExtension = class {
 		this.schemaDrafts = /* @__PURE__ */ new WeakMap();
 		this.iterationStacks = /* @__PURE__ */ new WeakMap();
 		this.observations = new Observations((target) => this.registries.get(target));
+		this.observationEpoch = 0;
 		this.nextRevision = 1;
 		this.enabled = enabled;
 		if (enabled) this.scratch.translate?.setup?.({ ja: Object.fromEntries(blockDefinitions.flatMap(({ opcode, text }) => japanese[opcode] ? [["_" + text, japanese[opcode]]] : [])) });
@@ -9555,7 +9582,10 @@ var StructuredDataExtension = class {
 			unregisterFixed = registerFixedInputEditors(this.scratch, enabled ? fixedInputEditorDefinitions : []);
 			this.unregisterFixedInputEditors = unregisterFixed;
 			if (namedDataEnabled) {
-				this.namedDataProvider = new StructuredDataNamedDataProvider({ get: (target, name) => this.registries.get(target)?.get(name) });
+				this.namedDataProvider = new StructuredDataNamedDataProvider({
+					listObservationCandidates: (target) => this.listObservationCandidates(target),
+					get: (target, name) => this.registries.get(target)?.get(name)
+				});
 				if (runtime) {
 					this.namedDataRegistry = installNamedDataRegistry(runtime);
 					this.namedDataRegistration = this.namedDataRegistry.registerProvider(this.namedDataProvider, { lifetime: "persistent" });
@@ -9945,6 +9975,7 @@ var StructuredDataExtension = class {
 		this.schemaRegistries = /* @__PURE__ */ new WeakMap();
 		this.schemaDrafts = /* @__PURE__ */ new WeakMap();
 		this.iterationStacks = /* @__PURE__ */ new WeakMap();
+		this.observationEpoch += 1;
 		this.nextRevision = 1;
 	}
 	toScratchBlock(block) {

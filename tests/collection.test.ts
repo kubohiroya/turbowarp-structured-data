@@ -175,3 +175,45 @@ it('does not build unrequested payloads or expose mutable storage', () => {
   expect(read()).toBe('[1]');
   expect(emit).not.toHaveBeenCalled();
 });
+
+it('lists only target metadata and invalidates tokens across recreation and stop', () => {
+  e = new StructuredDataExtension(Scratch, true, true);
+  const other = utility();
+  const NAME = ['runtime', 9].join('-');
+  load('[123456]', NAME);
+  e.parseJson({NAME, TEXT: 'false'}, other);
+  const list = () => e.listObservationCandidates(u.target);
+  const first = list()[0]!;
+  expect(first).toEqual({reference: {namespace: 'structured', kind: 'structured', scope: 'target', name: NAME},
+    revision: expect.any(String), observable: true});
+  const provider = e.getNamedDataProvider()!;
+  expect(provider.listObservationCandidates('target', {target: u.target})).toEqual(list());
+  expect(provider.listObservationCandidates('project', {project: {}})).toEqual([]);
+  expect(e.listObservationCandidates(other.target)[0]?.revision).not.toBe(first.revision);
+  e.deleteStructuredData({NAME}, u);
+  expect(list()).toEqual([]);
+  load('[]', NAME);
+  expect(list()[0]?.revision).not.toBe(first.revision);
+  listeners.get('PROJECT_STOP_ALL')!();
+  expect(list()).toEqual([]);
+  load('[]', NAME);
+  expect(list()[0]?.revision).not.toBe(first.revision);
+  listeners.get('PROJECT_LOADED')!();
+  expect(list()).toEqual([]);
+});
+
+it('keeps the same logical trace and result without the named-data registry', () => {
+  const run = (enumerate: boolean) => {
+    u = utility();
+    const {events, sink} = recorder();
+    const off = e.observe(u.target, {targetId: 'T'}, sink);
+    load('[3,1]');
+    if (enumerate) expect(e.listObservationCandidates(u.target)).toHaveLength(1);
+    const result = read();
+    off();
+    return {result, ops: events.map(event => event.op)};
+  };
+  const baseline = run(false);
+  expect(baseline.ops.length).toBeGreaterThan(0);
+  expect(run(true)).toEqual(baseline);
+});

@@ -4,7 +4,7 @@ import type { ScratchApi, TurboWarpExtension, ScratchBlockUtility } from './runt
 import { type NamedDataRegistryService } from '@kubohiroya/turbowarp-named-data/composition';
 import { type SchemaEntry, type SchemaReference } from './schema.js';
 import { type JsonValue } from './core.js';
-import { StructuredDataNamedDataProvider } from './structured-provider.js';
+import { type ObservationCandidate, StructuredDataNamedDataProvider } from './structured-provider.js';
 interface NamedPathArguments {
     NAME: unknown;
     PATH: unknown;
@@ -29,6 +29,8 @@ export declare class StructuredDataExtension implements TurboWarpExtension {
         targetId: string;
         cloneId?: string;
     }, sink: ObservationSink): () => void;
+    private observationEpoch;
+    listObservationCandidates(target: object): readonly ObservationCandidate[];
     private nextRevision;
     private readonly namedDataProvider?;
     private readonly namedDataRegistry?;

@@ -59,6 +59,8 @@ import {
   type JsonValue
 } from './core.js';
 import {
+  STRUCTURED_DATA_NAMESPACE,
+  type ObservationCandidate,
   StructuredDataNamedDataProvider,
   type StructuredDataBinding
 } from './structured-provider.js';
@@ -145,6 +147,21 @@ export class StructuredDataExtension implements TurboWarpExtension {
     return this.observations.connect(target, scope, sink);
   }
 
+  private observationEpoch = 0;
+
+  public listObservationCandidates(target: object): readonly ObservationCandidate[] {
+    if (this.disposed || !this.enabled) return [];
+    const candidates: ObservationCandidate[] = [];
+    for (const [name, {revision, schemaRef}] of this.registries.get(target) ?? []) {
+      const reference = Object.freeze({
+        namespace: STRUCTURED_DATA_NAMESPACE, kind: 'structured' as const, scope: 'target' as const, name,
+        ...(schemaRef && {schemaRef: Object.freeze({id: schemaRef.id, version: schemaRef.version})})
+      });
+      candidates.push(Object.freeze({reference, revision: `${this.observationEpoch}/${revision}`, observable: true}));
+    }
+    return Object.freeze(candidates);
+  }
+
   private nextRevision = 1;
   private readonly namedDataProvider?: StructuredDataNamedDataProvider;
   private readonly namedDataRegistry?: NamedDataRegistryService;
@@ -181,6 +198,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
       this.unregisterFixedInputEditors = unregisterFixed;
       if (namedDataEnabled) {
         this.namedDataProvider = new StructuredDataNamedDataProvider({
+          listObservationCandidates: target => this.listObservationCandidates(target),
           get: (target, name) => this.registries.get(target)?.get(name)
         });
         if (runtime) {
@@ -749,6 +767,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
     this.schemaRegistries = new WeakMap();
     this.schemaDrafts = new WeakMap();
     this.iterationStacks = new WeakMap();
+    this.observationEpoch += 1;
     this.nextRevision = 1;
   }
 

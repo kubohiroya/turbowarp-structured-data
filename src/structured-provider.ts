@@ -22,7 +22,14 @@ export interface StructuredDataBinding {
   schemaRef?: NamedDataSchemaRef;
 }
 
+export interface ObservationCandidate {
+  readonly reference: NamedDataReference;
+  readonly revision: string;
+  readonly observable: boolean;
+}
+
 export interface StructuredDataBindingStore {
+  listObservationCandidates?(target: object): readonly ObservationCandidate[];
   get(target: object, name: string): StructuredDataBinding | undefined;
 }
 
@@ -37,6 +44,13 @@ export class StructuredDataNamedDataProvider implements NamedDataProvider {
     private readonly maxBodyBytes = STRUCTURED_BODY_MAX_BYTES,
     private readonly schemaRefEnabled = isNamedDataSchemaRefEnabled()
   ) {}
+
+  public listObservationCandidates(
+    scope: NamedDataReference['scope'], context: NamedDataResolveContext
+  ): readonly ObservationCandidate[] {
+    if (this.released || scope !== 'target' || !context.target || context.signal?.aborted) return [];
+    return this.store.listObservationCandidates?.(context.target) ?? [];
+  }
 
   public canResolve(
     reference: NamedDataReference,
