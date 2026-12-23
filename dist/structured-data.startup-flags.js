@@ -390,7 +390,8 @@ var Observations = class {
 			const after = this.registry(util.target)?.get(name);
 			const threadId = this.threads.get(util.thread) ?? String(++this.nextThread);
 			this.threads.set(util.thread, threadId);
-			const blockId = util.thread.peekStack?.();
+			const thread = util.thread;
+			const blockId = (thread.isCompiled ? void 0 : thread.peekStackFrame?.()?.op?.id) || thread.peekStack?.();
 			const op = operations[opcode];
 			const header = {
 				op,

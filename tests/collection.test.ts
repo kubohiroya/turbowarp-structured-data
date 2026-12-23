@@ -94,6 +94,24 @@ function recorder() {
   return {events, sink};
 }
 
+it('attributes nested reporters to their own blocks in interpreted and compiled scripts', () => {
+  load('[3,1]');
+  const {events, sink} = recorder();
+  e.observe(u.target, {targetId: 'T'}, sink);
+  let id = 'left';
+  u.thread = {peekStack: () => 'if', peekStackFrame: () => ({op: {id}})};
+  e.getTextAtPath({...root, PATH: '$[0]'}, u);
+  id = 'right';
+  e.getTextAtPath({...root, PATH: '$[1]'}, u);
+  u.thread = {isCompiled: true, peekStack: () => 'compiled', peekStackFrame: () => ({op: {id}})};
+  read();
+  u.thread = {peekStack: () => 'fallback'};
+  read();
+  u.thread = {};
+  read();
+  expect(events.slice(1).map(event => event.blockId)).toEqual(['left', 'right', 'compiled', 'fallback', undefined]);
+});
+
 it('observes committed revisions, links copies and rejects invalid candidates atomically', () => {
   const schema = {SCHEMA_ID: 'pair', VERSION: '1.0.0'};
   e.defineSchema({...schema, TEXT: '{"type":"array","maxItems":2}'}, u);
