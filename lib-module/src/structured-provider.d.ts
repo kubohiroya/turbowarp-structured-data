@@ -8,7 +8,13 @@ export interface StructuredDataBinding {
     nativeRepresentation: 'json' | 'yaml';
     schemaRef?: NamedDataSchemaRef;
 }
+export interface ObservationCandidate {
+    readonly reference: NamedDataReference;
+    readonly revision: string;
+    readonly observable: boolean;
+}
 export interface StructuredDataBindingStore {
+    listObservationCandidates?(target: object): readonly ObservationCandidate[];
     get(target: object, name: string): StructuredDataBinding | undefined;
 }
 export declare class StructuredDataNamedDataProvider implements NamedDataProvider {
@@ -20,6 +26,7 @@ export declare class StructuredDataNamedDataProvider implements NamedDataProvide
     private readonly openBodies;
     private released;
     constructor(store: StructuredDataBindingStore, maxBodyBytes?: number, schemaRefEnabled?: boolean);
+    listObservationCandidates(scope: NamedDataReference['scope'], context: NamedDataResolveContext): readonly ObservationCandidate[];
     canResolve(reference: NamedDataReference, representation: NamedDataRepresentation): boolean;
     stat(reference: NamedDataReference, representation: NamedDataRepresentation, context: NamedDataResolveContext): NamedDataMetadata;
     openBody(reference: NamedDataReference, representation: NamedDataRepresentation, context: NamedDataResolveContext): NamedDataBody;
