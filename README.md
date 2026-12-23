@@ -14,9 +14,9 @@ Editor metadata and pure owner validation are available through `./editor-metada
 
 ## Runnable sample
 
-[**Open the demo in TurboWarp Editor**](https://turbowarp.org/editor?project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-structured-data%2Fsamples%2Fedit-json-profile.sb3) · [Download the SB3](https://kubohiroya.github.io/turbowarp-structured-data/samples/edit-json-profile.sb3)
+[**Open the demo in TurboWarp Plus Editor**](https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=en&project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-structured-data%2Fsamples%2Fedit-json-profile.sb3) · [Download the SB3](https://kubohiroya.github.io/turbowarp-structured-data/samples/edit-json-profile.sb3)
 
-Select **Run without sandbox**, then **Allow**, and click the green flag.
+Click the green flag.
 The updated score is 8; the profile retains its name.
 
 This sample enables `STRUCTURED_DATA_MVP` only while creating its extension instance, then restores the host flag. The extension default stays OFF.
