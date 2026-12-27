@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-structured-data",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "description": "Named structured data with JSON/YAML codecs and deterministic path operations for TurboWarp.",
   "author": {
     "name": "Hiroya Kubo",
@@ -77,7 +77,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@kubohiroya/turbowarp-extension-manifest": "^0.10.0",
-    "@kubohiroya/turbowarp-named-data": "^0.9.1",
+    "@kubohiroya/turbowarp-named-data": "^0.10.0",
     "@kubohiroya/vite-plugin-turbowarp-extension": "^1.0.0",
     "@types/node": "^24.13.3",
     "eslint": "^9.39.5",
@@ -91,7 +91,7 @@
   },
   "dependencies": {
     "@kubohiroya/turbowarp-yaml-json": "^0.12.5",
-    "@kubohiroya/turbowarp-document-data": "^0.9.0",
+    "@kubohiroya/turbowarp-document-data": "^0.9.0 || ^0.10.1",
     "@kubohiroya/turbowarp-named-functions": "^0.6.4"
   },
   "peerDependencies": {
