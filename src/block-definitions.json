@@ -110,7 +110,7 @@
     },
     {
       "opcode": "forEachAtPath", "blockType": "LOOP", "text": "for each in [NAME] at path [PATH] max [MAX]", "description": "Iterate named data deterministically with a static maximum.",
-      "arguments": {"NAME": {"type": "STRING", "defaultValue": "data"}, "PATH": {"type": "STRING", "defaultValue": "$", "normalizesTo": "pathSegments"}, "MAX": {"type": "NUMBER", "defaultValue": 100, "staticLiteral": true, "minimum": 1, "maximum": 1000}},
+      "arguments": {"NAME": {"type": "STRING", "defaultValue": "data"}, "PATH": {"type": "STRING", "defaultValue": "$", "normalizesTo": "pathSegments"}, "MAX": {"type": "NUMBER", "defaultValue": 100, "staticLiteral": true, "minimum": 1}},
       "resultType": "void", "effect": "control", "immutable": true, "errors": ["INVALID_NAME", "DATA_NOT_FOUND", "INVALID_PATH", "PATH_NOT_FOUND", "TYPE_MISMATCH", "INDEX_OUT_OF_RANGE", "ITERATION_LIMIT_EXCEEDED"],
       "server": {"supported": true, "irOperation": "structuredData.forEach"}
     },

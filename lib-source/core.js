@@ -187,7 +187,7 @@ export function lengthAtPath(root, segments) {
     return value.length;
 }
 export function iterationEntries(root, segments, maximum) {
-    // The project chooses the maximum. Only the server compiler has its own upper bound, in the manifest.
+    // The project chooses the maximum; there is no upper bound.
     if (!Number.isSafeInteger(maximum) || maximum < 1) {
         throw new StructuredDataError('ITERATION_LIMIT_EXCEEDED', 'Maximum must be an integer of 1 or more.');
     }

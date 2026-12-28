@@ -104,7 +104,7 @@ Scratchリストの1番目は、ここでは添字0です。配列 data の初�
 
 ## 反復とerror
 
-arrayはindex昇順、objectはUnicodeコードポイント順で反復します。`max N`は1以上の整数で、既定は100です。上限はなく、作品ごとに決められます。件数超過は打ち切らず失敗します。server compilerでは`N`を1〜1000の静的数値literalにする必要があります。
+arrayはindex昇順、objectはUnicodeコードポイント順で反復します。`max N`は1以上の整数で、既定は100です。上限はなく、作品ごとに決められます。件数超過は打ち切らず失敗します。server compilerでは`N`を静的数値literalにする必要があり、route全体の処理量の上限も別にあります。
 
 安定error codeは`INVALID_JSON`、`INVALID_YAML`、`INVALID_NAME`、`DATA_NOT_FOUND`、`PARSE_LIMIT_EXCEEDED`、`INVALID_PATH`、`PATH_NOT_FOUND`、`TYPE_MISMATCH`、`INDEX_OUT_OF_RANGE`、`ITERATION_LIMIT_EXCEEDED`、`ITERATION_CONTEXT_REQUIRED`です。Schema block（`STRUCTURED_SCHEMA`）では
 `INVALID_SCHEMA`、`SCHEMA_NOT_FOUND`、`SCHEMA_VALIDATION_FAILED`が加わります。

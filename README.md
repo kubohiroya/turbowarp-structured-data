@@ -130,7 +130,7 @@ Use a synchronous, read-only sink. Observation does not persist or restore VM st
 
 ## Iteration and errors
 
-Arrays iterate by ascending index and objects by Unicode code-point-sorted key. `max N` must be an integer of 1 or more and defaults to 100; the project chooses it, with no upper bound. A collection larger than `N` fails rather than truncating. Server compilation requires `N` to be a static numeric literal from 1 to 1000.
+Arrays iterate by ascending index and objects by Unicode code-point-sorted key. `max N` must be an integer of 1 or more and defaults to 100; the project chooses it, with no upper bound. A collection larger than `N` fails rather than truncating. Server compilation requires `N` to be a static numeric literal, and the compiler also limits the total work of a route.
 
 Stable error codes are `INVALID_JSON`, `INVALID_YAML`, `INVALID_NAME`, `DATA_NOT_FOUND`, `PARSE_LIMIT_EXCEEDED`, `INVALID_PATH`, `PATH_NOT_FOUND`, `TYPE_MISMATCH`, `INDEX_OUT_OF_RANGE`, `ITERATION_LIMIT_EXCEEDED`, and `ITERATION_CONTEXT_REQUIRED`. The schema blocks (`STRUCTURED_SCHEMA`) add
 `INVALID_SCHEMA`, `SCHEMA_NOT_FOUND`, and `SCHEMA_VALIDATION_FAILED`.

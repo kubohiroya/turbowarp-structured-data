@@ -415,8 +415,7 @@
           "id": "MAX",
           "type": "NUMBER",
           "staticLiteral": true,
-          "minimum": 1,
-          "maximum": 1000
+          "minimum": 1
         },
         {
           "id": "NAME",

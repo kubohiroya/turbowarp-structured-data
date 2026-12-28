@@ -1478,8 +1478,7 @@ var block_definitions_default = {
 					"type": "NUMBER",
 					"defaultValue": 100,
 					"staticLiteral": true,
-					"minimum": 1,
-					"maximum": 1e3
+					"minimum": 1
 				}
 			},
 			"resultType": "void",
