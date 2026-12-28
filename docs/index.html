@@ -358,8 +358,8 @@ for each in [shop] at path [$.items] max [100]
             <p>Arrays go by index. Objects go by key, sorted by Unicode code point, so results do not depend on how the text was written.</p>
           </article>
           <article class="card">
-            <h3><code>max</code> is a safety limit</h3>
-            <p>Use a whole number from 1 to 1000 (default 100). If the collection is bigger, the loop fails instead of silently skipping items.</p>
+            <h3>You choose <code>max</code></h3>
+            <p>Use any whole number of 1 or more (default 100). If the collection is bigger, the loop fails instead of silently skipping items.</p>
           </article>
           <article class="card">
             <h3>Safe to nest</h3>
@@ -491,7 +491,7 @@ for each in [shop] at path [$.items] max [100]
             <p>
               With <code>blockEditorDialogs</code> and <code>blockEditorFixedInputs</code>
               both on, the <code>max</code> input of <code>for each</code> gets a form that
-              accepts whole numbers from 1 to 1000. Existing values are not rewritten unless
+              accepts whole numbers of 1 or more. Existing values are not rewritten unless
               you edit them, and connected reporters are never evaluated.
             </p>
           </article>
@@ -563,8 +563,8 @@ for each in [shop] at path [$.items] max [100]
           <article class="card">
             <h3>“ITERATION_LIMIT_EXCEEDED”</h3>
             <p>
-              The collection is larger than <code>max</code>. Raise <code>max</code> (up to
-              1000) or loop over a smaller part of the data.
+              The collection is larger than <code>max</code>. Raise <code>max</code>
+              or loop over a smaller part of the data.
             </p>
           </article>
         </div>
@@ -668,7 +668,7 @@ for each in [shop] at path [$.items] max [100]
 <article id="block-deleteAtPath" class="block-reference-entry"><h3><code>delete path [PATH] from [NAME]</code></h3><p>Immutably delete a path and replace its named binding.</p><p>Block type: COMMAND. Opcode: <code>deleteAtPath</code>. <a href="#block-deleteAtPath">Permanent link</a></p><div class="block-reference-table"><table><thead><tr><th>Argument</th><th>Type</th><th>Default value</th><th>Menu choices</th></tr></thead><tbody><tr><th scope="row"><code>NAME</code></th><td>STRING</td><td><code>data</code></td><td></td></tr><tr><th scope="row"><code>PATH</code></th><td>STRING</td><td><code>$.name</code></td><td></td></tr></tbody></table></div></article>
 <article id="block-keysAtPath" class="block-reference-entry"><h3><code>keys in [NAME] at path [PATH]</code></h3><p>Return sorted object keys as JSON.</p><p>Block type: REPORTER. Opcode: <code>keysAtPath</code>. <a href="#block-keysAtPath">Permanent link</a></p><div class="block-reference-table"><table><thead><tr><th>Argument</th><th>Type</th><th>Default value</th><th>Menu choices</th></tr></thead><tbody><tr><th scope="row"><code>NAME</code></th><td>STRING</td><td><code>data</code></td><td></td></tr><tr><th scope="row"><code>PATH</code></th><td>STRING</td><td><code>$</code></td><td></td></tr></tbody></table></div></article>
 <article id="block-lengthAtPath" class="block-reference-entry"><h3><code>length of array in [NAME] at path [PATH]</code></h3><p>Return the array length.</p><p>Block type: REPORTER. Opcode: <code>lengthAtPath</code>. <a href="#block-lengthAtPath">Permanent link</a></p><div class="block-reference-table"><table><thead><tr><th>Argument</th><th>Type</th><th>Default value</th><th>Menu choices</th></tr></thead><tbody><tr><th scope="row"><code>NAME</code></th><td>STRING</td><td><code>data</code></td><td></td></tr><tr><th scope="row"><code>PATH</code></th><td>STRING</td><td><code>$</code></td><td></td></tr></tbody></table></div></article>
-<article id="block-forEachAtPath" class="block-reference-entry"><h3><code>for each in [NAME] at path [PATH] max [MAX]</code></h3><p>Iterate named data deterministically with a static maximum.</p><p>Block type: LOOP. Opcode: <code>forEachAtPath</code>. <a href="#block-forEachAtPath">Permanent link</a></p><div class="block-reference-table"><table><thead><tr><th>Argument</th><th>Type</th><th>Default value</th><th>Menu choices</th></tr></thead><tbody><tr><th scope="row"><code>NAME</code></th><td>STRING</td><td><code>data</code></td><td></td></tr><tr><th scope="row"><code>PATH</code></th><td>STRING</td><td><code>$</code></td><td></td></tr><tr><th scope="row"><code>MAX</code></th><td>NUMBER</td><td><code>100</code></td><td></td></tr></tbody></table></div><!-- BEGIN FIXED INPUT HELP --><p id="fixed-input-forEachAtPath-MAX" class="fixed-input-editor">When the fixed-input editor is enabled, MAX can be edited as a whole number from 1 to 1000. Partial, blank, or non-finite new values cannot be saved. The same form sets what the block does when it fails. NAME and PATH are not changed. The editor is off by default: enable both the <code>blockEditorDialogs</code> and <code>blockEditorFixedInputs</code> GUI startup options, then reload. Unchanged raw values are never rewritten, and connected reporters are never evaluated.</p><!-- END FIXED INPUT HELP --></article>
+<article id="block-forEachAtPath" class="block-reference-entry"><h3><code>for each in [NAME] at path [PATH] max [MAX]</code></h3><p>Iterate named data deterministically with a static maximum.</p><p>Block type: LOOP. Opcode: <code>forEachAtPath</code>. <a href="#block-forEachAtPath">Permanent link</a></p><div class="block-reference-table"><table><thead><tr><th>Argument</th><th>Type</th><th>Default value</th><th>Menu choices</th></tr></thead><tbody><tr><th scope="row"><code>NAME</code></th><td>STRING</td><td><code>data</code></td><td></td></tr><tr><th scope="row"><code>PATH</code></th><td>STRING</td><td><code>$</code></td><td></td></tr><tr><th scope="row"><code>MAX</code></th><td>NUMBER</td><td><code>100</code></td><td></td></tr></tbody></table></div><!-- BEGIN FIXED INPUT HELP --><p id="fixed-input-forEachAtPath-MAX" class="fixed-input-editor">When the fixed-input editor is enabled, MAX can be edited as a whole number of 1 or more. Partial, blank, or non-finite new values cannot be saved. The same form sets what the block does when it fails. NAME and PATH are not changed. The editor is off by default: enable both the <code>blockEditorDialogs</code> and <code>blockEditorFixedInputs</code> GUI startup options, then reload. Unchanged raw values are never rewritten, and connected reporters are never evaluated.</p><!-- END FIXED INPUT HELP --></article>
 <article id="block-currentKey" class="block-reference-entry"><h3><code>current key</code></h3><p>Return the current object key or array index string.</p><p>Block type: REPORTER. Opcode: <code>currentKey</code>. <a href="#block-currentKey">Permanent link</a></p><p>No arguments.</p></article>
 <article id="block-currentIndex" class="block-reference-entry"><h3><code>current index</code></h3><p>Return the zero-based iteration number.</p><p>Block type: REPORTER. Opcode: <code>currentIndex</code>. <a href="#block-currentIndex">Permanent link</a></p><p>No arguments.</p></article>
 <article id="block-currentValueJson" class="block-reference-entry"><h3><code>current value JSON</code></h3><p>Return the current iteration value as JSON.</p><p>Block type: REPORTER. Opcode: <code>currentValueJson</code>. <a href="#block-currentValueJson">Permanent link</a></p><p>No arguments.</p></article>

@@ -295,6 +295,17 @@ describe('StructuredDataExtension', () => {
       expect.objectContaining({code: 'ITERATION_LIMIT_EXCEEDED'})
     );
   });
+
+  it('visits every item of a collection of more than 1000', () => {
+    const extension = new StructuredDataExtension(Scratch, true);
+    const util = utility();
+    extension.parseJson({TEXT: JSON.stringify(Array.from({length: 5000}, (_, index) => index)), NAME: 'data'}, util);
+    const visited: string[] = [];
+    const next = () => extension.forEachAtPath({NAME: 'data', PATH: '$', MAX: 5000}, util);
+    for (next(); util.startBranch.mock.calls.length > visited.length; next()) visited.push(extension.currentValueJson({}, util));
+    expect(visited).toHaveLength(5000);
+    expect(visited.at(-1)).toBe('4999');
+  });
 });
 
 it('labels every block in Japanese without the shared messages, keeps argument IDs and documents all visible opcodes', async () => {

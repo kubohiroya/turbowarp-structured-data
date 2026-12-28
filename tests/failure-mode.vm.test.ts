@@ -110,6 +110,19 @@ describe.skipIf(!vmPath).each([true, false])('on a real VM, compiler=%s', enable
     expect(run(names).slice(0, 2)).toEqual(['unset', 'reached']);
   });
 
+  it('runs the body for every item of a list of more than 1000', async () => {
+    const list = JSON.stringify(Array.from({length: 1500}, (_, index) => index));
+    const loop = {...sd('forEachAtPath', {NAME: 'data', PATH: '$', MAX: '1500'}),
+      body: [set('value', sd('currentValueJson')), {opcode: 'data_changevariableby', inputs: {VALUE: '1'}, fields: {VARIABLE: ['other', 'other']}}]};
+    await load(project([[set('other', '0'), sd('parseJson', {TEXT: list, NAME: 'data'}), loop, set('after', 'reached')]], names));
+    let result = run(names);
+    for (let round = 0; round < 50 && result[1] !== 'reached'; round++) {
+      vm!.runtime._step();
+      result = names.map(name => vm!.runtime.targets[0]!.lookupVariableById(name).value);
+    }
+    expect([String(result[0]), result[1], result[3]]).toEqual(['1499', 'reached', 1500]);
+  });
+
   it('keeps the setting through saving and loading', async () => {
     const saved = JSON.parse((await load(project(scripts([], failures[1]![3]('stop')), names))).toJSON());
     await load(saved);

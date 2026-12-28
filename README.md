@@ -130,7 +130,7 @@ Use a synchronous, read-only sink. Observation does not persist or restore VM st
 
 ## Iteration and errors
 
-Arrays iterate by ascending index and objects by Unicode code-point-sorted key. `max N` must be an integer from 1 to 1000 and defaults to 100. A collection larger than `N` fails rather than truncating. Server compilation requires `N` to be a static numeric literal.
+Arrays iterate by ascending index and objects by Unicode code-point-sorted key. `max N` must be an integer of 1 or more and defaults to 100; the project chooses it, with no upper bound. A collection larger than `N` fails rather than truncating. Server compilation requires `N` to be a static numeric literal from 1 to 1000.
 
 Stable error codes are `INVALID_JSON`, `INVALID_YAML`, `INVALID_NAME`, `DATA_NOT_FOUND`, `PARSE_LIMIT_EXCEEDED`, `INVALID_PATH`, `PATH_NOT_FOUND`, `TYPE_MISMATCH`, `INDEX_OUT_OF_RANGE`, `ITERATION_LIMIT_EXCEEDED`, and `ITERATION_CONTEXT_REQUIRED`. The schema blocks (`STRUCTURED_SCHEMA`) add
 `INVALID_SCHEMA`, `SCHEMA_NOT_FOUND`, and `SCHEMA_VALIDATION_FAILED`.
@@ -694,7 +694,7 @@ Bundled third-party license terms are listed in [THIRD_PARTY_NOTICES.md](THIRD_P
 
 When the shared editor's startup flag `blockEditorFixedInputs` and Dialogs are both on in the GUI, the extension registers a fixed form for `forEachAtPath`'s `MAX` input only. Older GUIs, or a GUI with the flag off, get no extra registration. The canonical Schema is `schemas/block-editor-fixed-inputs.schema.json#/$defs/forEachAtPath/properties/MAX`; the codec and registration live in `src/fixed-input-editors.ts`. Saving without changes never rewrites existing raw values, unchanged aliases, or unknown enum values, and connected reporters are never evaluated. Only explicit changes are validated; other arguments, block declarations, and the saved format are unchanged.
 
-`MAX` is an integer from 1 to 1000. New input also follows the shared finite-number token rule, and partial input is not saved. When the MVP flag is off nothing is registered, and whether `NAME`/`PATH` accept connected reporters (derived from `staticLiteral`) does not change.
+`MAX` is an integer of 1 or more. New input also follows the shared finite-number token rule, and partial input is not saved. When the MVP flag is off nothing is registered, and whether `NAME`/`PATH` accept connected reporters (derived from `staticLiteral`) does not change.
 
 Registration is limited to the optional API (`apiVersion: 1`) and is released on `RUNTIME_DISPOSED` or an explicit dispose. Turning the startup flag off and reloading restores the previous behavior. When rolling back the dependency, restore the manifest, lockfile, and actual resolution together. This stage does not include an npm release or dynamic candidates from later stages.
 

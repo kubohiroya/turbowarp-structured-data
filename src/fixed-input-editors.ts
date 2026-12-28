@@ -25,8 +25,8 @@ const maximumBinding: FixedInputBinding = {argument: 'MAX', schemaBundle: fixedI
   },
   validateCandidate(value) {
     const parsed = parseFixedNumberInput(value);
-    return parsed.kind === 'valid' && Number.isInteger(parsed.value) && parsed.value >= 1 && parsed.value <= 1000 ? []
-      : [{path: '/inputs/MAX', message: 'Maximum must be an integer from 1 to 1000.'}];
+    return parsed.kind === 'valid' && Number.isSafeInteger(parsed.value) && parsed.value >= 1 ? []
+      : [{path: '/inputs/MAX', message: 'Maximum must be an integer of 1 or more.'}];
   }
 };
 
@@ -58,7 +58,7 @@ export function createFixedInputEditorDefinitions(
   return [{
     apiVersion: 1, extensionId: extensionConfig.id, editorId: 'forEachAtPath-fixed-inputs',
     opcodes: [`${extensionConfig.id}_forEachAtPath`],
-    contractId: 'turbowarp-structured-data:forEachAtPath.MAX', contractRevision: 'fixed-inputs-v2',
+    contractId: 'turbowarp-structured-data:forEachAtPath.MAX', contractRevision: 'fixed-inputs-v3',
     bindings: [maximumBinding, failureMode], validationContext
   }, {
     apiVersion: 1, extensionId: extensionConfig.id, editorId: 'failure-mode-fixed-inputs',

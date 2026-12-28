@@ -6,7 +6,7 @@ import {readFile, writeFile, mkdir} from 'node:fs/promises';
 const opcode = "forEachAtPath";
 const argument = "MAX";
 const pages = ["docs/index.html"];
-const help = "When the fixed-input editor is enabled, MAX can be edited as a whole number from 1 to 1000. Partial, blank, or non-finite new values cannot be saved. The same form sets what the block does when it fails. NAME and PATH are not changed.";
+const help = "When the fixed-input editor is enabled, MAX can be edited as a whole number of 1 or more. Partial, blank, or non-finite new values cannot be saved. The same form sets what the block does when it fails. NAME and PATH are not changed.";
 const root = new URL('../', import.meta.url);
 const check = process.argv.includes('--check');
 const start = '<!-- BEGIN FIXED INPUT HELP -->';
