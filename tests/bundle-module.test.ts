@@ -83,7 +83,18 @@ it('uses only the injected host for codecs, namespaces, editors, registry and cl
   for (const remove of [...b.sourceCleanups, ...b.fixedCleanups]) expect(remove).toHaveBeenCalledOnce();
 });
 
-it('retains startup defaults through the factory', async () => {
+it('offers the core and schema blocks by default through the factory', async () => {
+  const {createExtension} = await import('../src/bundle-module.js');
+  const h = makeHost(); const extension = createExtension(h.scratch);
+  const opcodes = (extension.getInfo().blocks as {opcode: string}[]).map(({opcode}) => opcode);
+  expect(opcodes).toEqual(expect.arrayContaining(['parseJson', 'getJsonAtPath', 'defineSchema']));
+  expect(opcodes).not.toContain('copyDocumentTree');
+  expect(extension.getNamedDataProvider()).toBeUndefined();
+  await extension.dispose();
+});
+
+it('turns the blocks and editors off with an explicit false', async () => {
+  vi.stubGlobal('STRUCTURED_DATA_MVP', false);
   const {createExtension} = await import('../src/bundle-module.js');
   const h = makeHost(); const extension = createExtension(h.scratch);
   expect(extension.getInfo().blocks).toEqual([]);

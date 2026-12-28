@@ -1,7 +1,7 @@
-export declare const STRUCTURED_DATA_MVP_DEFAULT = false;
+export declare const STRUCTURED_DATA_MVP_DEFAULT = true;
 export declare const NAMED_DATA_REGISTRY_MVP_DEFAULT = false;
 export declare const NAMED_DATA_SCHEMA_REF_DEFAULT = false;
-export declare const STRUCTURED_SCHEMA_DEFAULT = false;
+export declare const STRUCTURED_SCHEMA_DEFAULT = true;
 export declare const STRUCTURED_DOCUMENT_SOURCE_DEFAULT = false;
 export declare const STRUCTURED_DOCUMENT_TREE_DEFAULT = false;
 export declare function isNamedDataSchemaRefEnabled(source?: {

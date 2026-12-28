@@ -6,7 +6,7 @@
 - 内容: `parseJson`で名前と点数を登録し、`setJsonAtPath`で点数を更新、`getJsonAtPath`で表示
 - 期待結果: 更新した点数が8になり、名前TurboWarpを保持したJSONが表示されます。
 
-このサンプルは拡張生成時だけ`STRUCTURED_DATA_MVP`を有効にし、直後にホストの設定を元に戻します。拡張本体の既定OFFは変更しません。
+このサンプルは拡張生成時だけ`STRUCTURED_DATA_MVP`を`true`にし、直後にホストの設定を元に戻します。拡張をOFFにしたホストでも動きます。
 
 `manifest.json`に拡張ID・JSパス・sandbox条件・期待結果を記録しています。
 `edit-json-profile/project.json`と自作SVGを編集し、次のコマンドで再生成します。

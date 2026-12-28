@@ -16,7 +16,7 @@ registry のメタデータに `json` / `yaml` 形式が必要です。投影は
 
 `runtime` を指定すると停止で投影の target 状態だけを消し、`RUNTIME_DISPOSED` / `PROJECT_LOADED` による作品の入れ替えでも一時状態を消し、同じ cached extension / adapter で再投影できます。明示的な `dispose()` だけが購読を解除して恒久終了します。元の文書は保持されます。`clearTarget`・`clear`・`dispose` も利用できます。任意の `publish` は検証済みの全候補を受け取る sink であり、失敗時には sink 自身も以前の値を維持する必要があります。
 
-`StructuredDataExtension.createSourceProjection(documents)` はこの sink を既存 runtime bindings に接続し、従来の JSON/YAML・パス・Named Data API から値を利用可能にします。`STRUCTURED_DATA_MVP` に加え、新しい `STRUCTURED_DOCUMENT_SOURCE` も既定 OFF です。`src/config.ts` の読取関数を constructor で一度だけ呼び、起動後の値変更では切り替えません。両方が ON の場合だけ拡張の接続を作れます（テストでは constructor の第 5 引数で明示可能）。pure `./document-source` API は関数の呼出し自体が明示的な opt-in です。停止時には runtime bindings と投影状態をともに消去します。新しい Scratch ブロックは追加しません。
+`StructuredDataExtension.createSourceProjection(documents)` はこの sink を既存 runtime bindings に接続し、従来の JSON/YAML・パス・Named Data API から値を利用可能にします。`STRUCTURED_DATA_MVP` は既定 ON、`STRUCTURED_DOCUMENT_SOURCE` は既定 OFF です。`src/config.ts` の読取関数を constructor で一度だけ呼び、起動後の値変更では切り替えません。両方が ON の場合だけ拡張の接続を作れます（テストでは constructor の第 5 引数で明示可能）。pure `./document-source` API は関数の呼出し自体が明示的な opt-in です。停止時には runtime bindings と投影状態をともに消去します。新しい Scratch ブロックは追加しません。
 
 ## Schema の読み取り
 

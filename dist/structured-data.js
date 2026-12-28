@@ -24,7 +24,7 @@ function isNamedDataSchemaRefEnabled(source = globalThis) {
 }
 function isStructuredDataMvpEnabled(source = globalThis) {
 	const value = source.STRUCTURED_DATA_MVP;
-	return value === void 0 ? false : value === true || value === "true";
+	return value === void 0 ? true : value === true || value === "true";
 }
 function isNamedDataRegistryMvpEnabled(source = globalThis) {
 	const value = source.NAMED_DATA_REGISTRY_MVP;
@@ -32,7 +32,7 @@ function isNamedDataRegistryMvpEnabled(source = globalThis) {
 }
 function isStructuredSchemaEnabled(source = globalThis) {
 	const value = source.STRUCTURED_SCHEMA;
-	return value === void 0 ? false : value === true || value === "true";
+	return value === void 0 ? true : value === true || value === "true";
 }
 /** Read once by the extension constructor; pure source adapters remain explicit opt-in APIs. */
 function isStructuredDocumentSourceEnabled(source = globalThis) {

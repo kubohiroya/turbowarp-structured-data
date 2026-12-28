@@ -103,27 +103,17 @@
         <div class="section-heading">
           <div>
             <p class="eyebrow">01 · Start here</p>
-            <h2 id="start-title">Ready in three steps.</h2>
+            <h2 id="start-title">Ready in two steps.</h2>
           </div>
           <p>
-            Structured Data is an opt-in preview. Its blocks appear only when the startup
-            flag is set before the extension loads, so an existing project is never
-            affected by accident.
+            The blocks are on by default, including the schema blocks that check types,
+            required properties, and ranges. Load the extension and they appear in the palette.
           </p>
         </div>
 
         <div class="step-grid">
           <article class="step">
             <span class="step-number">1</span>
-            <h3>Turn on the feature flag</h3>
-            <p>
-              In the page that runs TurboWarp (for example, from the browser console or
-              your own host page), run <code>globalThis.STRUCTURED_DATA_MVP = true</code>
-              <em>before</em> loading the extension.
-            </p>
-          </article>
-          <article class="step">
-            <span class="step-number">2</span>
             <h3>Load the extension</h3>
             <p>
               Add the extension URL below as a custom extension and choose
@@ -131,7 +121,7 @@
             </p>
           </article>
           <article class="step">
-            <span class="step-number">3</span>
+            <span class="step-number">2</span>
             <h3>Parse your first value</h3>
             <p>
               Drag <code>parse JSON [ ] as [data]</code> or
@@ -143,7 +133,7 @@
 
         <div class="code-card" style="margin-top: 1rem">
           <span class="code-label">Version-pinned extension URL</span>
-          <pre><code>https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-structured-data@0.15.1/dist/structured-data.js</code></pre>
+          <pre><code>https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-structured-data@0.16.0/dist/structured-data.js</code></pre>
         </div>
 
         <div class="callout" role="note" style="margin-top: 1rem">
@@ -536,8 +526,10 @@ for each in [shop] at path [$.items] max [100]
           <article class="card">
             <h3>The palette is empty</h3>
             <p>
-              Set <code>globalThis.STRUCTURED_DATA_MVP = true</code> first, then load the
-              extension again. The flag is read only once, at startup.
+              The host page may have turned the extension off with
+              <code>globalThis.STRUCTURED_DATA_MVP = false</code>. Remove that setting, then load
+              the extension again. The flag is read only once, at startup. Versions before 0.16.0
+              were off by default.
             </p>
           </article>
           <article class="card">
@@ -618,7 +610,7 @@ for each in [shop] at path [$.items] max [100]
 <!-- BEGIN COMPLETE BLOCK REFERENCE -->
 <section lang="en" id="extension-block-reference" aria-labelledby="block-reference-title">
 <h2 id="block-reference-title">Structured Data: complete block reference</h2>
-<p>All 34 blocks are documented below, including compatibility blocks and blocks available through optional features. The nine schema blocks appear only when <code>globalThis.STRUCTURED_SCHEMA = true</code> is set before the extension loads, and the document tree copy block only when <code>globalThis.STRUCTURED_DOCUMENT_TREE = true</code> is set. Select a block to read its behavior, arguments, default values, and menu choices. Each block has a permanent link.</p>
+<p>All 34 blocks are documented below, including compatibility blocks and blocks available through optional features. The nine schema blocks appear unless <code>globalThis.STRUCTURED_SCHEMA = false</code> is set before the extension loads, and the document tree copy block only when <code>globalThis.STRUCTURED_DOCUMENT_TREE = true</code> is set. Select a block to read its behavior, arguments, default values, and menu choices. Each block has a permanent link.</p>
 <nav aria-label="Block reference"><ul>
 <li><a href="#block-parseJson"><code>parse JSON [TEXT] as [NAME]</code></a></li>
 <li><a href="#block-parseYaml"><code>parse YAML [TEXT] as [NAME]</code></a></li>

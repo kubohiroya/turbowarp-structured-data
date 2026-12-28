@@ -1,9 +1,9 @@
 import settings from './extension-config.json' with {type: 'json'};
 
-export const STRUCTURED_DATA_MVP_DEFAULT = false;
+export const STRUCTURED_DATA_MVP_DEFAULT = true;
 export const NAMED_DATA_REGISTRY_MVP_DEFAULT = false;
 export const NAMED_DATA_SCHEMA_REF_DEFAULT = false;
-export const STRUCTURED_SCHEMA_DEFAULT = false;
+export const STRUCTURED_SCHEMA_DEFAULT = true;
 export const STRUCTURED_DOCUMENT_SOURCE_DEFAULT = false;
 export const STRUCTURED_DOCUMENT_TREE_DEFAULT = false;
 

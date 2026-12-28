@@ -20,7 +20,7 @@
 緑の旗を押します。
 `parseJson`で名前と点数を登録し、`setJsonAtPath`で点数を更新、`getJsonAtPath`で表示。サンプルの元データと期待結果は[`samples/README.md`](samples/README.md)に記載しています。
 
-このサンプルは拡張生成時だけ`STRUCTURED_DATA_MVP`を有効にし、直後にホストの設定を元に戻します。拡張本体の既定OFFは変更しません。
+このサンプルは拡張生成時だけ`STRUCTURED_DATA_MVP`を`true`にし、直後にホストの設定を元に戻します。拡張をOFFにしたホストでも動きます。
 
 `pnpm run samples:build`でSB3を再生成し、`pnpm run samples:check`で更新漏れと生成処理を確認します。
 
@@ -38,7 +38,7 @@
 
 namespaceとloop contextがTurboWarp BlockUtilityのtarget/thread identityを使うため、sandboxなしで実行します。network、storage、Hono、Cloudflare、Firebaseへ直接依存しません。
 
-`STRUCTURED_DATA_MVP`は起動時固定で既定`false`です。TurboWarpページのcontextで`globalThis.STRUCTURED_DATA_MVP = true`を設定し、**サンドボックスなしで実行する**を有効にして`dist/structured-data.js`を読み込みます。flagなしで起動すれば即時rollbackできます。
+`STRUCTURED_DATA_MVP`は起動時固定で既定`true`です。**サンドボックスなしで実行する**を有効にして`dist/structured-data.js`を読み込めば、ブロックが表示されます。すぐに切り戻すには、拡張の読み込み前にTurboWarpページのcontextで`globalThis.STRUCTURED_DATA_MVP = false`を設定します。
 
 JSON/YAML入力は256 KiB、深さ64、50,000 valueまでです。YAML alias、warning、unknown tag、duplicate key、string以外のmap key、未対応scalarは拒否します。
 
@@ -46,8 +46,8 @@ structured-data providerはnamed-data 0.4.0を介してbindingの任意の`schem
 
 ## Schemaを結び付けたvalue
 
-`STRUCTURED_SCHEMA`は独立した起動時固定flagで、既定`false`です。拡張の読み込み前に
-`globalThis.STRUCTURED_SCHEMA = true`を設定するとSchema関連の9 blockが追加されます。OFFのままなら
+`STRUCTURED_SCHEMA`は独立した起動時固定flagで、既定`true`です。Schema関連の9 blockを追加します。拡張の読み込み前に
+`globalThis.STRUCTURED_SCHEMA = false`を設定するとOFFになります。OFFなら
 公開blockは中核の24個（`STRUCTURED_DOCUMENT_TREE`有効時は25個）で意味論も変わらず、保存済みprojectがSchema blockを呼んだ場合は暗黙に無視せず
 `INVALID_SCHEMA`で失敗します。既存bindingはschemaRefを要求しないため、flagをOFFにして再読込すれば即時rollbackできます。
 
@@ -106,7 +106,7 @@ Scratchリストの1番目は、ここでは添字0です。配列 data の初�
 
 arrayはindex昇順、objectはUnicodeコードポイント順で反復します。`max N`は1〜1000の整数で既定100です。件数超過は打ち切らず失敗します。server compilerでは`N`を静的数値literalにする必要があります。
 
-安定error codeは`INVALID_JSON`、`INVALID_YAML`、`INVALID_NAME`、`DATA_NOT_FOUND`、`PARSE_LIMIT_EXCEEDED`、`INVALID_PATH`、`PATH_NOT_FOUND`、`TYPE_MISMATCH`、`INDEX_OUT_OF_RANGE`、`ITERATION_LIMIT_EXCEEDED`、`ITERATION_CONTEXT_REQUIRED`です。`STRUCTURED_SCHEMA`を有効にすると
+安定error codeは`INVALID_JSON`、`INVALID_YAML`、`INVALID_NAME`、`DATA_NOT_FOUND`、`PARSE_LIMIT_EXCEEDED`、`INVALID_PATH`、`PATH_NOT_FOUND`、`TYPE_MISMATCH`、`INDEX_OUT_OF_RANGE`、`ITERATION_LIMIT_EXCEEDED`、`ITERATION_CONTEXT_REQUIRED`です。Schema block（`STRUCTURED_SCHEMA`）では
 `INVALID_SCHEMA`、`SCHEMA_NOT_FOUND`、`SCHEMA_VALIDATION_FAILED`が加わります。
 
 ## 値を文字列で読む
@@ -211,7 +211,7 @@ Scratch.extensions.registerを呼びません。単体entryも同じfactoryを�
 宣言します。統合hostが生成前に検査し、登録とdisposeを管理します。ID・opcode・
 保存データ形式を変更しません。
 
-既存のSTRUCTURED_DATA_MVP・NAMED_DATA_REGISTRY_MVP・Schema参照の起動フラグと既定値を維持します。生成時の任意の編集登録・named-data初期化には注入hostを使います。dispose()をawaitして、このinstanceの登録とlistenerを解除します。StructuredDataExtensionを直接newする内部コードでは、hostを先頭に渡し、その後に従来の任意の機能フラグ引数を渡します。
+起動フラグと既定値は単体の拡張と同じです。STRUCTURED_DATA_MVPとSTRUCTURED_SCHEMAは既定ON、NAMED_DATA_REGISTRY_MVPとSchema参照は既定OFFです。生成時の任意の編集登録・named-data初期化には注入hostを使います。dispose()をawaitして、このinstanceの登録とlistenerを解除します。StructuredDataExtensionを直接newする内部コードでは、hostを先頭に渡し、その後に従来の任意の機能フラグ引数を渡します。
 
 yaml等のruntime依存とそのsubpathは外部importのまま保持します。既存の小さな編集用
 純粋ヘルパーだけを含め、production consumerには編集packageやGUIエンジンを要求しません。

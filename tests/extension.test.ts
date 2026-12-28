@@ -22,9 +22,10 @@ function utility(target = {}, thread = {}) {
 }
 
 describe('StructuredDataExtension', () => {
-  it('requires unsandboxed execution and keeps the feature flag off by default', () => {
+  it('requires unsandboxed execution and turns the feature flag on by default, with an explicit opt-out', () => {
     expect(extensionConfig.unsandboxed).toBe(true);
-    expect(isStructuredDataMvpEnabled({})).toBe(false);
+    expect(isStructuredDataMvpEnabled({})).toBe(true);
+    expect(isStructuredDataMvpEnabled({STRUCTURED_DATA_MVP: false})).toBe(false);
     expect(isStructuredDataMvpEnabled({STRUCTURED_DATA_MVP: true})).toBe(true);
   });
 
@@ -68,7 +69,7 @@ describe('StructuredDataExtension', () => {
 
   it('registers the integrated namespace, codec, path, and loop blocks', () => {
     expect((new StructuredDataExtension(Scratch, false).getInfo() as {blocks: unknown[]}).blocks).toEqual([]);
-    const info = new StructuredDataExtension(Scratch, true).getInfo() as {
+    const info = new StructuredDataExtension(Scratch, true, false, false).getInfo() as {
       name: string;
       blocks: Array<{opcode: string}>;
     };
