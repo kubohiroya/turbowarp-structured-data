@@ -182,6 +182,47 @@ for each in [tree] at path [$.children] max [100]
 | iteration | for each、current key/index/value、current value/text at path |
 | schema（flag ON時） | define/begin/add property/commit、exists?、delete、parse ... with schema、schema of |
 
+### 日本語の画面での表示
+
+エディターを日本語で使うと、ブロックは次の右列のように表示されます。この文書の例とコンパイラーの説明は英語の表示で書いています。
+
+| 英語の表示 | 日本語の表示 |
+|---|---|
+| `parse JSON [TEXT] as [NAME]` | `JSON [TEXT] を [NAME] として読み込む` |
+| `parse YAML [TEXT] as [NAME]` | `YAML [TEXT] を [NAME] として読み込む` |
+| `copy document [DOCUMENT] at [LOCATION] [POSITIONS] as [NAME]` | `文書 [DOCUMENT] の [LOCATION] を [NAME] にコピーする（[POSITIONS]）` |
+| `to JSON [NAME]` | `[NAME] の JSON 表記` |
+| `to YAML [NAME]` | `[NAME] の YAML 表記` |
+| `structured data [NAME] exists?` | `データ [NAME] がある` |
+| `delete structured data [NAME]` | `データ [NAME] を削除する` |
+| `get JSON from [NAME] at path [PATH]` | `[NAME] の [PATH] の JSON` |
+| `text from [NAME] at path [PATH]` | `[NAME] の [PATH] の文字列` |
+| `structured data [NAME] has path [PATH]?` | `[NAME] に [PATH] がある` |
+| `type of [NAME] at [PATH]` | `[NAME] の [PATH] の型` |
+| `copy [FROM] at [SOURCE] to [NAME] at [PATH]` | `[FROM] の [SOURCE] を [NAME] の [PATH] にコピーする` |
+| `append JSON [VALUE] to [NAME] at [PATH]` | `[NAME] の [PATH] の末尾に JSON [VALUE] を追加する` |
+| `insert JSON [VALUE] at index [INDEX] in [NAME] at [PATH] (from 0)` | `[NAME] の [PATH] の [INDEX] 番目に JSON [VALUE] を挿入する（0から）` |
+| `swap indices [A] and [B] in [NAME] at [PATH] (from 0)` | `[NAME] の [PATH] の [A] 番目と [B] 番目を交換する（0から）` |
+| `set [NAME] at path [PATH] to JSON [VALUE]` | `[NAME] の [PATH] を JSON [VALUE] にする` |
+| `delete path [PATH] from [NAME]` | `[NAME] の [PATH] を削除する` |
+| `keys in [NAME] at path [PATH]` | `[NAME] の [PATH] のキー一覧` |
+| `length of array in [NAME] at path [PATH]` | `[NAME] の [PATH] の配列の長さ` |
+| `for each in [NAME] at path [PATH] max [MAX]` | `[NAME] の [PATH] の項目ごとに繰り返す（最大 [MAX] 件）` |
+| `current key` | `現在のキー` |
+| `current index` | `現在の番号（0から）` |
+| `current value JSON` | `現在の項目の JSON` |
+| `current value at path [PATH]` | `現在の項目の [PATH] の JSON` |
+| `current text at path [PATH]` | `現在の項目の [PATH] の文字列` |
+| `define schema [SCHEMA_ID] version [VERSION] from JSON [TEXT]` | `Schema [SCHEMA_ID] 版 [VERSION] を JSON [TEXT] で定義する` |
+| `begin schema [SCHEMA_ID] version [VERSION] extra properties [EXTRA]` | `Schema [SCHEMA_ID] 版 [VERSION] の定義を始める（定義外のプロパティ [EXTRA]）` |
+| `add property [PROPERTY] type [TYPE] [REQUIRED]` | `プロパティ [PROPERTY] 型 [TYPE] [REQUIRED] を定義に追加する` |
+| `commit schema` | `Schema の定義を登録する` |
+| `schema [SCHEMA_ID] version [VERSION] exists?` | `Schema [SCHEMA_ID] 版 [VERSION] がある` |
+| `delete schema [SCHEMA_ID] version [VERSION]` | `Schema [SCHEMA_ID] 版 [VERSION] を削除する` |
+| `parse JSON [TEXT] as [NAME] with schema [SCHEMA_ID] version [VERSION]` | `JSON [TEXT] を Schema [SCHEMA_ID] 版 [VERSION] で検証して [NAME] として読み込む` |
+| `parse YAML [TEXT] as [NAME] with schema [SCHEMA_ID] version [VERSION]` | `YAML [TEXT] を Schema [SCHEMA_ID] 版 [VERSION] で検証して [NAME] として読み込む` |
+| `schema of [NAME]` | `[NAME] の Schema` |
+
 ## compiler契約
 
 `dist/extension-manifest.json` format version 2はtarget-local named reference、型付きpath、argument/result型、effect、error、IR v2 operationを宣言します。[architecture](docs/architecture.ja.md)、[共通のJSON Schema](https://github.com/kubohiroya/turbowarp-extension-manifest/blob/main/schemas/extension-manifest.schema.json)、[semantic parity fixture](tests/fixtures/semantic-parity.json)を参照してください。

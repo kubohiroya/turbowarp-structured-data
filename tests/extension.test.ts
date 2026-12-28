@@ -311,13 +311,15 @@ it('registers translations with the host, keeps argument IDs and documents all v
   expect(info.docsURI).toBe('https://kubohiroya.github.io/turbowarp-structured-data/');
   const {readFile} = await import('node:fs/promises');
   const page = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
+  const japaneseReadme = await readFile(new URL('../README.ja.md', import.meta.url), 'utf8');
   expect(info.blocks).toHaveLength(34);
   for (const block of info.blocks) {
     expect(page.split('id="block-' + block.opcode + '"')).toHaveLength(2);
     expect(page).toContain('href="#block-' + block.opcode + '"');
-    if (['typeAtPath', 'copyAtPath', 'appendJson', 'insertJson', 'swapItems'].includes(block.opcode)) {
-      expect(block.text).toMatch(/[ぁ-ん]/u);
-      for (const name of Object.keys(block.arguments)) expect(block.text).toContain('[' + name + ']');
-    }
+    // Every block has a Japanese label that keeps each argument exactly once, and the README lists it.
+    expect(block.text).toMatch(/[ぁ-ん]/u);
+    expect([...block.text.matchAll(/\[(\w+)\]/gu)].map(match => match[1]).sort())
+      .toEqual(Object.keys(block.arguments).sort());
+    expect(japaneseReadme).toContain('`' + block.text + '`');
   }
 });
