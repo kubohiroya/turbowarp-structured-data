@@ -2,7 +2,8 @@ export interface TurboWarpExtension {
     getInfo(): Record<string, unknown>;
 }
 export interface ScratchTranslate {
-    setup?(translations: Record<string, Record<string, string>>): void;
+    /** The language the editor shows, when the host tells it. */
+    readonly language?: string;
     (text: string): string;
     (message: {
         default: string;

@@ -88,6 +88,11 @@ interface BlockDefinition {
 }
 
 /** The Japanese label of every block, by opcode. The argument names are the ones saved in projects. */
+/**
+ * The Japanese labels, by opcode. They are chosen here rather than registered with
+ * `Scratch.translate.setup`, which replaces every registered message: extensions bundled into one
+ * share that function, and would erase each other's labels.
+ */
 const japanese: Record<string, string> = {
   parseJson: 'JSON [TEXT] を [NAME] として読み込む',
   parseYaml: 'YAML [TEXT] を [NAME] として読み込む',
@@ -124,6 +129,11 @@ const japanese: Record<string, string> = {
   parseYamlWithSchema: 'YAML [TEXT] を Schema [SCHEMA_ID] 版 [VERSION] で検証して [NAME] として読み込む',
   schemaOf: '[NAME] の Schema'
 };
+
+/** Whether the editor shows Japanese. Read on every call, because the language can change. */
+function isJapanese(translate: {readonly language?: string}): boolean {
+  return /^ja(?:-|$)/iu.test(translate.language ?? '');
+}
 
 interface NamedPathArguments {
   NAME: unknown;
@@ -207,11 +217,6 @@ export class StructuredDataExtension implements TurboWarpExtension {
     private readonly documentTreeEnabled = isStructuredDocumentTreeEnabled()
   ) {
     this.enabled = enabled;
-    // TurboWarp generates IDs for string messages by prefixing the default text with "_".
-    if (enabled) this.scratch.translate?.setup?.({
-      ja: Object.fromEntries(blockDefinitions.flatMap(({opcode, text}) =>
-        japanese[opcode] ? [['_'+text, japanese[opcode]]] : []))
-    });
     if (enabled) this.observations.install(this);
     this.unregisterSourceEditors = registerSourceEditors(this.scratch, enabled ? sourceEditorDefinitions : []);
     const runtime = this.scratch.vm?.runtime;
@@ -805,7 +810,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
     return {
       opcode: block.opcode,
       blockType: this.scratch.BlockType[block.blockType],
-      text: this.scratch.translate(block.text),
+      text: (isJapanese(this.scratch.translate) ? japanese[block.opcode] : undefined) ?? this.scratch.translate(block.text),
       arguments: Object.fromEntries(
         Object.entries(block.arguments).map(([name, argument]) => [
           name,
