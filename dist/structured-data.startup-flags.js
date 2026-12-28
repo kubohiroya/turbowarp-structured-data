@@ -9548,12 +9548,42 @@ var StructuredDataNamedDataProvider = class {
 		if (signal?.aborted) throw new NamedDataError("NAMED_DATA_ABORTED", "Body resolution was aborted.");
 	}
 };
+/** The Japanese label of every block, by opcode. The argument names are the ones saved in projects. */
 var japanese = {
+	parseJson: "JSON [TEXT] を [NAME] として読み込む",
+	parseYaml: "YAML [TEXT] を [NAME] として読み込む",
+	copyDocumentTree: "文書 [DOCUMENT] の [LOCATION] を [NAME] にコピーする（[POSITIONS]）",
+	toJson: "[NAME] の JSON 表記",
+	toYaml: "[NAME] の YAML 表記",
+	hasStructuredData: "データ [NAME] がある",
+	deleteStructuredData: "データ [NAME] を削除する",
+	getJsonAtPath: "[NAME] の [PATH] の JSON",
+	getTextAtPath: "[NAME] の [PATH] の文字列",
+	hasPath: "[NAME] に [PATH] がある",
 	typeAtPath: "[NAME] の [PATH] の型",
 	copyAtPath: "[FROM] の [SOURCE] を [NAME] の [PATH] にコピーする",
 	appendJson: "[NAME] の [PATH] の末尾に JSON [VALUE] を追加する",
 	insertJson: "[NAME] の [PATH] の [INDEX] 番目に JSON [VALUE] を挿入する（0から）",
-	swapItems: "[NAME] の [PATH] の [A] 番目と [B] 番目を交換する（0から）"
+	swapItems: "[NAME] の [PATH] の [A] 番目と [B] 番目を交換する（0から）",
+	setJsonAtPath: "[NAME] の [PATH] を JSON [VALUE] にする",
+	deleteAtPath: "[NAME] の [PATH] を削除する",
+	keysAtPath: "[NAME] の [PATH] のキー一覧",
+	lengthAtPath: "[NAME] の [PATH] の配列の長さ",
+	forEachAtPath: "[NAME] の [PATH] の項目ごとに繰り返す（最大 [MAX] 件）",
+	currentKey: "現在のキー",
+	currentIndex: "現在の番号（0から）",
+	currentValueJson: "現在の項目の JSON",
+	currentJsonAtPath: "現在の項目の [PATH] の JSON",
+	currentTextAtPath: "現在の項目の [PATH] の文字列",
+	defineSchema: "Schema [SCHEMA_ID] 版 [VERSION] を JSON [TEXT] で定義する",
+	beginSchema: "Schema [SCHEMA_ID] 版 [VERSION] の定義を始める（定義外のプロパティ [EXTRA]）",
+	addSchemaProperty: "プロパティ [PROPERTY] 型 [TYPE] [REQUIRED] を定義に追加する",
+	commitSchema: "Schema の定義を登録する",
+	hasSchema: "Schema [SCHEMA_ID] 版 [VERSION] がある",
+	deleteSchema: "Schema [SCHEMA_ID] 版 [VERSION] を削除する",
+	parseJsonWithSchema: "JSON [TEXT] を Schema [SCHEMA_ID] 版 [VERSION] で検証して [NAME] として読み込む",
+	parseYamlWithSchema: "YAML [TEXT] を Schema [SCHEMA_ID] 版 [VERSION] で検証して [NAME] として読み込む",
+	schemaOf: "[NAME] の Schema"
 };
 var blockDefinitions = block_definitions_default.blocks;
 var menuDefinitions = block_definitions_default.menus;
