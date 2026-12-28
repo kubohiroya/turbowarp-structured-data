@@ -1,5 +1,6 @@
 import type { FixedInputEditorOptions } from '@kubohiroya/turbowarp-extension-data-editor';
-export declare const fixedInputEditorDefinitions: readonly FixedInputEditorOptions[];
+export declare function createFixedInputEditorDefinitions(translate?: (text: string) => string): readonly FixedInputEditorOptions[];
+export declare const fixedInputEditorDefinitions: readonly FixedInputEditorOptions<null>[];
 interface RuntimeLifetime {
     on?: (event: string, listener: () => void) => void;
     off?: (event: string, listener: () => void) => void;

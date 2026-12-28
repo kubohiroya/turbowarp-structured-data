@@ -55,7 +55,7 @@ it('validates schema-bound values from the standalone bundle, without an editor 
   const blocks = extension;
   const util = {target: {}, thread: {}, stackFrame: {}, startBranch() {}};
 
-  expect(blocks.getInfo({}, util).blocks).toHaveLength(33);
+  expect(blocks.getInfo({}, util).blocks).toHaveLength(34);
   blocks.defineSchema(
     {
       SCHEMA_ID: 'person',
@@ -90,7 +90,7 @@ it('imports packaged metadata with only yaml installed and without GUI globals',
         get() { throw Error('Unexpected GUI access: ' + name); }
       });
       const metadata = await import('${packageMetadata.name}/editor-metadata');
-      if (metadata.sourceEditorDefinitions.length !== 3 || metadata.fixedInputEditorDefinitions.length !== 1) throw Error('Missing metadata');
+      if (metadata.sourceEditorDefinitions.length !== 3 || metadata.fixedInputEditorDefinitions.length !== 2) throw Error('Missing metadata');
       const binding = metadata.sourceEditorDefinitions[0].bindings[0];
       if (binding.validateSource('{"a":1}', {consumerId: 'isolated', nowMs: 0, settings: null}).result.kind !== 'valid') throw Error('Owner validation failed');
       metadata.registerSourceEditors({}, metadata.sourceEditorDefinitions)();

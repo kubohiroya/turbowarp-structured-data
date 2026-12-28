@@ -193,6 +193,12 @@
       "arguments": {"NAME": {"type": "STRING", "defaultValue": "data"}},
       "resultType": "jsonText", "effect": "pure", "immutable": true, "errors": ["INVALID_NAME", "DATA_NOT_FOUND"],
       "server": {"supported": true, "irOperation": "structuredData.schemaOf"}
+    },
+    {
+      "opcode": "lastError", "blockType": "REPORTER", "text": "last structured data error", "description": "Return why the most recent block of this extension failed, starting with a stable error code, or an empty string when it succeeded.",
+      "arguments": {},
+      "resultType": "string", "effect": "pure", "immutable": true, "errors": [],
+      "server": {"supported": false}
     }
   ]
 }

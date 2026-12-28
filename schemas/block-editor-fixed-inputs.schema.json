@@ -15,6 +15,19 @@
         "MAX"
       ],
       "additionalProperties": true
+    },
+    "failureMode": {
+      "type": "object",
+      "properties": {
+        "ON_ERROR": {
+          "type": "string",
+          "enum": [
+            "continue",
+            "stop"
+          ]
+        }
+      },
+      "additionalProperties": true
     }
   }
 }

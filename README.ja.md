@@ -109,6 +109,23 @@ arrayはindex昇順、objectはUnicodeコードポイント順で反復します
 安定error codeは`INVALID_JSON`、`INVALID_YAML`、`INVALID_NAME`、`DATA_NOT_FOUND`、`PARSE_LIMIT_EXCEEDED`、`INVALID_PATH`、`PATH_NOT_FOUND`、`TYPE_MISMATCH`、`INDEX_OUT_OF_RANGE`、`ITERATION_LIMIT_EXCEEDED`、`ITERATION_CONTEXT_REQUIRED`です。Schema block（`STRUCTURED_SCHEMA`）では
 `INVALID_SCHEMA`、`SCHEMA_NOT_FOUND`、`SCHEMA_VALIDATION_FAILED`が加わります。
 
+### 失敗したときの動作
+
+エラーになりうるブロックは、失敗したときの動作をブロックごとに選べます。
+
+| 設定 | 動作 |
+|---|---|
+| 失敗しても続行する（既定） | 失敗したブロックだけを飛ばし、次のブロックへ進みます。値ブロックは空の文字列、真偽ブロックは「偽」を返し、反復ブロックは中身を実行しません。データは変わりません。 |
+| 失敗したら止める | 失敗したブロックを含むスクリプトをそこで終えます。カスタムブロックの中なら呼び出し元も終わります。ほかのスクリプトは動き続けます。 |
+
+- 設定は、ブロックのアイコンを押すと開くフォームの「失敗したとき」で変えます。フォームが使えるエディターでは、既定のままなら設定をブロックに表示せず、「止める」にしたときだけ表示します。
+- `parse JSON`、`parse YAML`、`set … to JSON`は、アイコンで原文のエディターが開くため、設定を常にブロック上のメニューに表示します。
+- `last structured data error`は、直前に実行したこの拡張のブロックが失敗していれば、error code、理由、データ名、pathを返します。成功していれば空の文字列です。緑の旗でも空に戻ります。複数のスクリプトを同時に動かすときは、確かめたいブロックの直後で読んでください。
+- エディターでは、失敗したブロックの吹き出しと、画面下の通知でも知らせます。同じブロックの同じerrorは、次に緑の旗を押すまで1回だけです。作品の再生だけの画面には出しません。
+- ステージのモニターに表示した値ブロックの失敗は、`last structured data error`にも通知にも反映しません。
+
+**以前の版からの変更**：0.16.2までは、失敗すると例外が発生し、コンパイラーの有無で止まり方が異なりました。保存済みの作品のブロックには設定がないため、「続行する」として動きます。以前のように止めたい箇所は「失敗したら止める」にしてください。server compilerはこの設定を読まず、失敗した要求をこれまでどおりerrorにします。
+
 ## 値を文字列で読む
 
 `get JSON from … at path`と`current value JSON`は常にJSON表記を返すため、文字列は引用符付き（`"Apple"`）になります。
@@ -222,6 +239,9 @@ for each in [tree] at path [$.children] max [100]
 | `parse JSON [TEXT] as [NAME] with schema [SCHEMA_ID] version [VERSION]` | `JSON [TEXT] を Schema [SCHEMA_ID] 版 [VERSION] で検証して [NAME] として読み込む` |
 | `parse YAML [TEXT] as [NAME] with schema [SCHEMA_ID] version [VERSION]` | `YAML [TEXT] を Schema [SCHEMA_ID] 版 [VERSION] で検証して [NAME] として読み込む` |
 | `schema of [NAME]` | `[NAME] の Schema` |
+| `last structured data error` | `直前の構造化データのエラー` |
+
+「失敗したとき」の設定（[ON_ERROR]）は、エラーを返す全ブロックに共通なので、表では省いています。
 
 ## compiler契約
 

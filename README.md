@@ -135,6 +135,23 @@ Arrays iterate by ascending index and objects by Unicode code-point-sorted key. 
 Stable error codes are `INVALID_JSON`, `INVALID_YAML`, `INVALID_NAME`, `DATA_NOT_FOUND`, `PARSE_LIMIT_EXCEEDED`, `INVALID_PATH`, `PATH_NOT_FOUND`, `TYPE_MISMATCH`, `INDEX_OUT_OF_RANGE`, `ITERATION_LIMIT_EXCEEDED`, and `ITERATION_CONTEXT_REQUIRED`. The schema blocks (`STRUCTURED_SCHEMA`) add
 `INVALID_SCHEMA`, `SCHEMA_NOT_FOUND`, and `SCHEMA_VALIDATION_FAILED`.
 
+### When a block fails
+
+Every block that can fail has its own setting for what happens then.
+
+| Setting | Behavior |
+|---|---|
+| if it fails, continue (default) | Only the failed block is skipped and the next one runs. A reporter returns an empty string, a Boolean block returns false, and a loop does not run its body. The data is unchanged. |
+| if it fails, stop this script | The script containing the block ends there, including the callers of a custom block. Other scripts keep running. |
+
+- Change it under "When it fails" in the form that opens from the block's icon. In an editor with these forms, the setting is hidden on the block while it has its default and shown once it says "stop".
+- The icon of `parse JSON`, `parse YAML`, and `set … to JSON` opens the source editor instead, so those blocks always show the setting as a menu.
+- `last structured data error` returns the error code, reason, data name, and path if the most recent block of this extension failed, and an empty string if it succeeded or after the green flag. When several scripts run at once, read it right after the block you want to check.
+- The editor also shows a bubble at the failed block and a notice at the bottom, once per block and error until the next green flag. A page that only plays the project shows neither.
+- A reporter shown as a stage monitor changes neither `last structured data error` nor the notice when it fails.
+
+**Changed from earlier versions**: up to 0.16.2 a failure threw an exception, and how the script stopped depended on the compiler. Blocks in saved projects have no setting and therefore continue. Choose "if it fails, stop this script" where a project relied on stopping. A server compiler does not read the setting and still fails the request.
+
 ## Reading values as text
 
 `get JSON from … at path` and `current value JSON` always return JSON, so a string comes back with
@@ -598,6 +615,15 @@ Return the schemaRef bound to named data as JSON, or an empty object when it has
 | Type | Reporter |
 | Opcode | `schemaOf` |
 | `NAME` | String, default: `data` |
+
+### `last structured data error`
+
+Return why the most recent block of this extension failed, starting with a stable error code, or an empty string when it succeeded.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `lastError` |
 
 <!-- END GENERATED BLOCKS -->
 

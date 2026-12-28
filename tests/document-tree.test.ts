@@ -129,7 +129,7 @@ describe('the document tree flag', () => {
 
     const off = info(new StructuredDataExtension(host(), true));
     expect(off.blocks.map((block) => block.opcode)).not.toContain('copyDocumentTree');
-    expect(off.menus).toEqual({});
+    expect(Object.keys(off.menus)).toEqual(['failureMode']);
     expect(info(new StructuredDataExtension(host(), false, false, false, false, true)).blocks).toEqual([]);
 
     vi.stubGlobal('STRUCTURED_DOCUMENT_TREE', true);
@@ -140,17 +140,19 @@ describe('the document tree flag', () => {
       'parseJson', 'parseYaml', 'copyDocumentTree', 'toJson'
     ]);
     expect(on.blocks[2]).toEqual({
+      func: 'runBlock_copyDocumentTree',
       opcode: 'copyDocumentTree',
       blockType: 'command',
-      text: 'copy document [DOCUMENT] at [LOCATION] [POSITIONS] as [NAME]',
+      text: 'copy document [DOCUMENT] at [LOCATION] [POSITIONS] as [NAME] [ON_ERROR]',
       arguments: {
         DOCUMENT: {type: 'string', defaultValue: 'page'},
         LOCATION: {type: 'string', defaultValue: '$'},
         POSITIONS: {type: 'string', defaultValue: 'without positions', menu: 'documentTreePositions'},
-        NAME: {type: 'string', defaultValue: 'tree'}
+        NAME: {type: 'string', defaultValue: 'tree'},
+        ON_ERROR: {type: 'string', defaultValue: 'continue', menu: 'failureMode'}
       }
     });
-    expect(on.menus).toEqual({
+    expect(on.menus).toMatchObject({
       documentTreePositions: {acceptReporters: false, items: ['without positions', 'with positions']}
     });
   });

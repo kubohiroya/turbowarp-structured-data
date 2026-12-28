@@ -71,7 +71,7 @@ it('uses only the injected host for codecs, namespaces, editors, registry and cl
   expect(second.getInfo().name).toBe('b:Structured Data');
   expect(first.getNamedDataRegistry()).not.toBe(second.getNamedDataRegistry());
   expect(first.getNamedDataProvider()).toBeDefined();
-  for (const h of [a, b]) {expect(h.source).toHaveBeenCalledTimes(3); expect(h.fixed).toHaveBeenCalledOnce(); expect(h.scratch.extensions.register).not.toHaveBeenCalled();}
+  for (const h of [a, b]) {expect(h.source).toHaveBeenCalledTimes(3); expect(h.fixed).toHaveBeenCalledTimes(2); expect(h.scratch.extensions.register).not.toHaveBeenCalled();}
   a.emit('PROJECT_STOP_ALL');
   expect(first.hasStructuredData({NAME: 'data'}, util)).toBe(false);
   expect(second.hasStructuredData({NAME: 'data'}, util)).toBe(true);

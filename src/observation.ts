@@ -27,6 +27,20 @@ type Args = {NAME: unknown; PATH?: unknown; FROM?: unknown; SOURCE?: unknown; A?
 type Watch = {sink: ObservationSink; scope: Scope};
 type Registry = Map<string, StructuredDataBinding>;
 
+/**
+ * The block being run. In the interpreter peekStack() names the enclosing command, while frame.op
+ * changes for each nested reporter. Compiled blocks use the stack.
+ */
+export function runningBlockId(running: object): string | undefined {
+  const thread = running as {
+    isCompiled?: boolean;
+    peekStack?(): string;
+    peekStackFrame?(): {op?: {id?: string}} | null;
+  };
+  const activeId = thread.isCompiled ? undefined : thread.peekStackFrame?.()?.op?.id;
+  return activeId || thread.peekStack?.();
+}
+
 export class Observations {
   private watches = new WeakMap<object, Set<Watch>>();
   private readonly threads = new WeakMap<object, string>();
@@ -102,15 +116,7 @@ export class Observations {
       const after = this.registry(util.target)?.get(name);
       const threadId = this.threads.get(util.thread) ?? String(++this.nextThread);
       this.threads.set(util.thread, threadId);
-      // In the interpreter peekStack() names the enclosing command, while
-      // frame.op changes for each nested reporter. Compiled blocks use the stack.
-      const thread = util.thread as {
-        isCompiled?: boolean;
-        peekStack?(): string;
-        peekStackFrame?(): {op?: {id?: string}} | null;
-      };
-      const activeId = thread.isCompiled ? undefined : thread.peekStackFrame?.()?.op?.id;
-      const blockId = activeId || thread.peekStack?.();
+      const blockId = runningBlockId(util.thread);
       const op = operations[opcode];
       const header = {op, name, threadId, path: String(args.PATH ?? '$'), ...(blockId ? {blockId} : {})};
       for (const watch of watches) {

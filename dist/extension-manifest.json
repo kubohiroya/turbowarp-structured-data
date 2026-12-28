@@ -649,6 +649,18 @@
       }
     },
     {
+      "opcode": "lastError",
+      "blockType": "REPORTER",
+      "arguments": [],
+      "resultType": "string",
+      "effect": "pure",
+      "immutable": true,
+      "errors": [],
+      "server": {
+        "supported": false
+      }
+    },
+    {
       "opcode": "lengthAtPath",
       "blockType": "REPORTER",
       "arguments": [
