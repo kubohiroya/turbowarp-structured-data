@@ -179,7 +179,7 @@ The frozen bundleModuleMetadata declares formatVersion: 1, the original id and
 unsandboxed requirement. An integrated host validates these before creation and
 owns registration and disposal. Existing IDs, opcodes and saved data stay unchanged.
 
-The existing STRUCTURED_DATA_MVP, NAMED_DATA_REGISTRY_MVP and Schema reference startup flags retain their defaults. Creation performs the existing optional editor and named-data initialization against the injected host. Call and await dispose() to release the instance registrations and listeners. Internal callers constructing StructuredDataExtension directly now pass the host first, followed by the existing optional feature arguments.
+The factory reads the same startup flags with the same defaults as the standalone extension: STRUCTURED_DATA_MVP and STRUCTURED_SCHEMA are on, NAMED_DATA_REGISTRY_MVP and Schema references are off. Creation performs the existing optional editor and named-data initialization against the injected host. Call and await dispose() to release the instance registrations and listeners. Internal callers constructing StructuredDataExtension directly now pass the host first, followed by the existing optional feature arguments.
 
 Runtime dependencies (including yaml and their subpaths) remain external imports.
 Only the existing small, pure development-time editor helpers are included, so

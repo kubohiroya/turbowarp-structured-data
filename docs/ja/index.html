@@ -93,24 +93,16 @@
         <div class="section-heading">
           <div>
             <p class="eyebrow">01 · はじめに</p>
-            <h2 id="start-title">3ステップで準備完了。</h2>
+            <h2 id="start-title">2ステップで準備完了。</h2>
           </div>
           <p>
-            Structured Dataは明示的に有効にして使うプレビュー機能です。拡張を読み込む前に起動時フラグを設定したときだけブロックが表示されるので、既存のプロジェクトに意図せず影響することはありません。
+            型・必須項目・範囲を検証するSchemaのブロックも含めて、既定で有効です。拡張を読み込むと、パレットにブロックが表示されます。
           </p>
         </div>
 
         <div class="step-grid">
           <article class="step">
             <span class="step-number">1</span>
-            <h3>機能フラグをオンにする</h3>
-            <p>
-              TurboWarpを動かしているページ（ブラウザーのコンソールや独自のホストページなど）で、拡張を読み込む<em>前に</em> <code>globalThis.STRUCTURED_DATA_MVP = true</code>
-              を実行します。
-            </p>
-          </article>
-          <article class="step">
-            <span class="step-number">2</span>
             <h3>拡張を読み込む</h3>
             <p>
               下のURLをカスタム拡張機能として追加し、
@@ -118,7 +110,7 @@
             </p>
           </article>
           <article class="step">
-            <span class="step-number">3</span>
+            <span class="step-number">2</span>
             <h3>最初の値を読み込む</h3>
             <p>
               <code>parse JSON [ ] as [data]</code> または
@@ -129,7 +121,7 @@
 
         <div class="code-card" style="margin-top: 1rem">
           <span class="code-label">バージョン固定の拡張URL</span>
-          <pre><code>https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-structured-data@0.15.1/dist/structured-data.js</code></pre>
+          <pre><code>https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-structured-data@0.16.0/dist/structured-data.js</code></pre>
         </div>
 
         <div class="callout" role="note" style="margin-top: 1rem">
@@ -497,7 +489,7 @@ for each in [shop] at path [$.items] max [100]
           <article class="card">
             <h3>パレットが空になっている</h3>
             <p>
-              先に <code>globalThis.STRUCTURED_DATA_MVP = true</code> を設定してから、拡張を読み込み直してください。フラグは起動時に1回だけ読み取られます。
+              ホストのページが <code>globalThis.STRUCTURED_DATA_MVP = false</code> で拡張をオフにしている可能性があります。その設定を外してから、拡張を読み込み直してください。フラグは起動時に1回だけ読み取られます。0.16.0より前の版は既定でオフです。
             </p>
           </article>
           <article class="card">

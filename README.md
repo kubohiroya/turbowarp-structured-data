@@ -19,7 +19,7 @@ Editor metadata and pure owner validation are available through `./editor-metada
 Click the green flag.
 The updated score is 8; the profile retains its name.
 
-This sample enables `STRUCTURED_DATA_MVP` only while creating its extension instance, then restores the host flag. The extension default stays OFF.
+This sample sets `STRUCTURED_DATA_MVP` to `true` only while creating its extension instance, then restores the host flag, so it runs even on a host that turned the extension off.
 
 Editable sources and expected results: [`samples/README.md`](samples/README.md).
 Run `pnpm run samples:build` after source/bundle changes and `pnpm run samples:check` before committing.
@@ -38,7 +38,7 @@ Run `pnpm run samples:build` after source/bundle changes and `pnpm run samples:c
 
 The extension must run without the sandbox because its namespace and loop context use TurboWarp BlockUtility target/thread identity. It has no network, storage, Hono, Cloudflare, or Firebase dependency.
 
-The `STRUCTURED_DATA_MVP` feature flag is fixed at extension startup and defaults to `false`. In the TurboWarp page context, set `globalThis.STRUCTURED_DATA_MVP = true`, then load `dist/structured-data.js` with **Run extension without sandbox** enabled. Starting without the flag is the immediate rollback.
+The `STRUCTURED_DATA_MVP` feature flag is fixed at extension startup and defaults to `true`: load `dist/structured-data.js` with **Run extension without sandbox** enabled and the blocks appear. To roll back immediately, set `globalThis.STRUCTURED_DATA_MVP = false` in the TurboWarp page context before loading the extension.
 
 JSON and YAML input is limited to 256 KiB, nesting depth 64, and 50,000 values. YAML aliases, warnings, unknown tags, duplicate keys, non-string map keys, and unsupported scalar types are rejected.
 
@@ -56,8 +56,8 @@ immediately return to metadata without schema identities.
 
 ## Schema-bound values
 
-`STRUCTURED_SCHEMA` is a separate startup-fixed flag, also defaulting to `false`. Set
-`globalThis.STRUCTURED_SCHEMA = true` before loading the extension to add nine schema blocks; with
+`STRUCTURED_SCHEMA` is a separate startup-fixed flag, also defaulting to `true`, that adds nine schema
+blocks. Set `globalThis.STRUCTURED_SCHEMA = false` before loading the extension to hide them; with
 the flag off the extension publishes only its 24 core blocks (25 with
 `STRUCTURED_DOCUMENT_TREE`), with the same semantics, and
 a schema block that a saved project still calls fails with `INVALID_SCHEMA` rather than being
@@ -83,7 +83,7 @@ schema id and version, failing path and expectation, so callers never parse the 
 ## Installation
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-structured-data@0.15.1
+pnpm add --save-exact @kubohiroya/turbowarp-structured-data@0.16.0
 ```
 
 ## Quick start
@@ -132,7 +132,7 @@ Use a synchronous, read-only sink. Observation does not persist or restore VM st
 
 Arrays iterate by ascending index and objects by Unicode code-point-sorted key. `max N` must be an integer from 1 to 1000 and defaults to 100. A collection larger than `N` fails rather than truncating. Server compilation requires `N` to be a static numeric literal.
 
-Stable error codes are `INVALID_JSON`, `INVALID_YAML`, `INVALID_NAME`, `DATA_NOT_FOUND`, `PARSE_LIMIT_EXCEEDED`, `INVALID_PATH`, `PATH_NOT_FOUND`, `TYPE_MISMATCH`, `INDEX_OUT_OF_RANGE`, `ITERATION_LIMIT_EXCEEDED`, and `ITERATION_CONTEXT_REQUIRED`. Enabling `STRUCTURED_SCHEMA` adds
+Stable error codes are `INVALID_JSON`, `INVALID_YAML`, `INVALID_NAME`, `DATA_NOT_FOUND`, `PARSE_LIMIT_EXCEEDED`, `INVALID_PATH`, `PATH_NOT_FOUND`, `TYPE_MISMATCH`, `INDEX_OUT_OF_RANGE`, `ITERATION_LIMIT_EXCEEDED`, and `ITERATION_CONTEXT_REQUIRED`. The schema blocks (`STRUCTURED_SCHEMA`) add
 `INVALID_SCHEMA`, `SCHEMA_NOT_FOUND`, and `SCHEMA_VALIDATION_FAILED`.
 
 ## Reading values as text
@@ -632,7 +632,7 @@ The frozen bundleModuleMetadata declares formatVersion: 1, the original id and
 unsandboxed requirement. An integrated host validates these before creation and
 owns registration and disposal. Existing IDs, opcodes and saved data stay unchanged.
 
-The existing STRUCTURED_DATA_MVP, NAMED_DATA_REGISTRY_MVP and Schema reference startup flags retain their defaults. Creation performs the existing optional editor and named-data initialization against the injected host. Call and await dispose() to release the instance registrations and listeners. Internal callers constructing StructuredDataExtension directly now pass the host first, followed by the existing optional feature arguments.
+The factory reads the same startup flags with the same defaults as the standalone extension: STRUCTURED_DATA_MVP and STRUCTURED_SCHEMA are on, NAMED_DATA_REGISTRY_MVP and Schema references are off. Creation performs the existing optional editor and named-data initialization against the injected host. Call and await dispose() to release the instance registrations and listeners. Internal callers constructing StructuredDataExtension directly now pass the host first, followed by the existing optional feature arguments.
 
 Runtime dependencies (including yaml and their subpaths) remain external imports.
 Only the existing small, pure development-time editor helpers are included, so

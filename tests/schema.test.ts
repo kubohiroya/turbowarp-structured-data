@@ -70,21 +70,24 @@ describe('schema references', () => {
 });
 
 describe('the schema flag', () => {
-  it('stays off by default and hides the schema blocks', () => {
-    expect(isStructuredSchemaEnabled({})).toBe(false);
+  it('is on by default, and hides the schema blocks when turned off', () => {
+    expect(isStructuredSchemaEnabled({})).toBe(true);
+    expect(isStructuredSchemaEnabled({STRUCTURED_SCHEMA: false})).toBe(false);
     expect(isStructuredSchemaEnabled({STRUCTURED_SCHEMA: true})).toBe(true);
     expect(isStructuredSchemaEnabled({STRUCTURED_SCHEMA: 'true'})).toBe(true);
 
     const opcodes = (
-      new StructuredDataExtension(Scratch, true).getInfo() as {blocks: Array<{opcode: string}>}
+      new StructuredDataExtension(Scratch, true, false, false).getInfo() as {blocks: Array<{opcode: string}>}
     ).blocks.map((block) => block.opcode);
     expect(opcodes).toHaveLength(24);
     expect(opcodes).not.toContain('parseJsonWithSchema');
 
+    const byDefault = (new StructuredDataExtension(Scratch).getInfo() as {blocks: Array<{opcode: string}>}).blocks;
     const withFlag = (withSchema().getInfo() as {blocks: Array<{opcode: string}>}).blocks.map(
       (block) => block.opcode
     );
     expect(withFlag).toHaveLength(33);
+    expect(byDefault.map((block) => block.opcode)).toEqual(withFlag);
     expect(withFlag.slice(24)).toEqual([
       'defineSchema', 'beginSchema', 'addSchemaProperty', 'commitSchema', 'hasSchema',
       'deleteSchema', 'parseJsonWithSchema', 'parseYamlWithSchema', 'schemaOf'
@@ -92,7 +95,7 @@ describe('the schema flag', () => {
   });
 
   it('refuses schema operations while off, leaving plain parsing untouched', () => {
-    const extension = new StructuredDataExtension(Scratch, true);
+    const extension = new StructuredDataExtension(Scratch, true, false, false);
     const util = utility();
     expect(() => definePerson(extension, util)).toThrowError(
       expect.objectContaining({code: 'INVALID_SCHEMA'})
