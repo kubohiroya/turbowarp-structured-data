@@ -78,7 +78,7 @@ describe('StructuredDataExtension', () => {
       'parseJson', 'parseYaml', 'toJson', 'toYaml', 'hasStructuredData',
       'deleteStructuredData', 'getJsonAtPath', 'getTextAtPath', 'hasPath', 'typeAtPath', 'copyAtPath', 'appendJson', 'insertJson', 'swapItems', 'setJsonAtPath',
       'deleteAtPath', 'keysAtPath', 'lengthAtPath', 'forEachAtPath',
-      'currentKey', 'currentIndex', 'currentValueJson', 'currentJsonAtPath', 'currentTextAtPath'
+      'currentKey', 'currentIndex', 'currentValueJson', 'currentJsonAtPath', 'currentTextAtPath', 'lastError'
     ]);
   });
 
@@ -312,7 +312,7 @@ it('registers translations with the host, keeps argument IDs and documents all v
   const {readFile} = await import('node:fs/promises');
   const page = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
   const japaneseReadme = await readFile(new URL('../README.ja.md', import.meta.url), 'utf8');
-  expect(info.blocks).toHaveLength(34);
+  expect(info.blocks).toHaveLength(35);
   for (const block of info.blocks) {
     expect(page.split('id="block-' + block.opcode + '"')).toHaveLength(2);
     expect(page).toContain('href="#block-' + block.opcode + '"');
@@ -320,6 +320,7 @@ it('registers translations with the host, keeps argument IDs and documents all v
     expect(block.text).toMatch(/[ぁ-ん]/u);
     expect([...block.text.matchAll(/\[(\w+)\]/gu)].map(match => match[1]).sort())
       .toEqual(Object.keys(block.arguments).sort());
-    expect(japaneseReadme).toContain('`' + block.text + '`');
+    // The failure setting is described once, not in every row.
+    expect(japaneseReadme).toContain('`' + block.text.replace(' [ON_ERROR]', '') + '`');
   }
 });

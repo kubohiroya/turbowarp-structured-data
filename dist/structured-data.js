@@ -301,6 +301,14 @@ var operations = {
 	forEachAtPath: "read",
 	schemaOf: "read"
 };
+/**
+* The block being run. In the interpreter peekStack() names the enclosing command, while frame.op
+* changes for each nested reporter. Compiled blocks use the stack.
+*/
+function runningBlockId(running) {
+	const thread = running;
+	return (thread.isCompiled ? void 0 : thread.peekStackFrame?.()?.op?.id) || thread.peekStack?.();
+}
 var Observations = class {
 	constructor(registry) {
 		this.registry = registry;
@@ -379,8 +387,7 @@ var Observations = class {
 			const after = this.registry(util.target)?.get(name);
 			const threadId = this.threads.get(util.thread) ?? String(++this.nextThread);
 			this.threads.set(util.thread, threadId);
-			const thread = util.thread;
-			const blockId = (thread.isCompiled ? void 0 : thread.peekStackFrame?.()?.op?.id) || thread.peekStack?.();
+			const blockId = runningBlockId(util.thread);
 			const op = operations[opcode];
 			const header = {
 				op,
@@ -7733,333 +7740,6 @@ function parseFixedNumberInput(input) {
 		value
 	}) : invalidNumber;
 }
-var block_editor_fixed_inputs_schema_default = {
-	$schema: "https://json-schema.org/draft/2020-12/schema",
-	$id: "https://kubohiroya.github.io/turbowarp-structured-data/schemas/block-editor-fixed-inputs.schema.json",
-	$defs: { "forEachAtPath": {
-		"type": "object",
-		"properties": { "MAX": {
-			"type": "integer",
-			"minimum": 1,
-			"maximum": 1e3
-		} },
-		"required": ["MAX"],
-		"additionalProperties": true
-	} }
-};
-var source$1 = {
-	repository: "turbowarp-structured-data",
-	path: "schemas/block-editor-fixed-inputs.schema.json",
-	symbol: "#/$defs/forEachAtPath/properties/MAX"
-};
-/** The on-disk owner Schema is canonical; this is its single-field projection. */
-var fixedInputSchemaBundle = {
-	identity: {
-		ownerId: "turbowarp-structured-data",
-		contractId: "forEachAtPath.MAX",
-		revision: "fixed-inputs-v1",
-		variantId: "default"
-	},
-	dialect: "2020-12",
-	root: {
-		retrievalUri: "https://kubohiroya.github.io/turbowarp-structured-data/schemas/forEachAtPath-MAX.schema.json",
-		document: block_editor_fixed_inputs_schema_default.$defs.forEachAtPath.properties.MAX,
-		artifact: {
-			role: "canonical-schema",
-			source: source$1
-		}
-	},
-	resources: [],
-	provenance: {
-		canonicalSources: [source$1, {
-			repository: "turbowarp-structured-data",
-			path: "src/core.ts",
-			symbol: "iterationEntries"
-		}],
-		generatedFiles: [{
-			repository: "turbowarp-structured-data",
-			path: "docs/schemas/block-editor-fixed-inputs.schema.json"
-		}],
-		referenceSchemas: [],
-		generationSources: [{
-			repository: "turbowarp-structured-data",
-			path: "scripts/generate-fixed-input-docs.mjs"
-		}]
-	}
-};
-var fixedInputEditorDefinitions = [{
-	apiVersion: 1,
-	extensionId: extensionConfig.id,
-	editorId: "forEachAtPath-fixed-inputs",
-	opcodes: [`${extensionConfig.id}_forEachAtPath`],
-	contractId: "turbowarp-structured-data:forEachAtPath.MAX",
-	contractRevision: "fixed-inputs-v1",
-	bindings: [{
-		argument: "MAX",
-		schemaBundle: fixedInputSchemaBundle,
-		control: {
-			kind: "number",
-			label: "MAX"
-		},
-		read(value) {
-			if (typeof value !== "string" && typeof value !== "number") throw new TypeError("Expected a literal maximum.");
-			if (typeof value === "string" && value.trim() === "") throw new TypeError("Blank maximum stays readonly.");
-			const number = Number(value);
-			if (!Number.isFinite(number)) throw new TypeError("Maximum must be finite.");
-			return number;
-		},
-		encode(value) {
-			const parsed = parseFixedNumberInput(value);
-			if (parsed.kind !== "valid") throw new TypeError("Expected a finite numeric token.");
-			return parsed.token;
-		},
-		validateCandidate(value) {
-			const parsed = parseFixedNumberInput(value);
-			return parsed.kind === "valid" && Number.isInteger(parsed.value) && parsed.value >= 1 && parsed.value <= 1e3 ? [] : [{
-				path: "/inputs/MAX",
-				message: "Maximum must be an integer from 1 to 1000."
-			}];
-		}
-	}],
-	validationContext: () => ({
-		consumerId: extensionConfig.id,
-		nowMs: Date.now(),
-		settings: null
-	})
-}];
-/**
-* Register metadata only; the GUI startup capability owns editor activation.
-* Every project load disposes the runtime, which releases the registrations, but the extension
-* stays loaded for the next project, so they are registered again once that project has loaded.
-* Only the returned owner dispose is final.
-*/
-function registerFixedInputEditors(scratch, definitions, runtimeOverride) {
-	const host = scratch;
-	const api = host.gui?.blockEditors;
-	if (!definitions.length || api?.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function") return () => {};
-	const runtime = runtimeOverride ?? host.vm?.runtime;
-	const removers = [];
-	let active = true;
-	let released = false;
-	const release = () => {
-		for (const remove of removers.splice(0).reverse()) remove();
-	};
-	const register = () => {
-		try {
-			for (const definition of definitions) {
-				const remove = api.registerFixedInputEditor.call(api, definition);
-				if (typeof remove !== "function") throw new TypeError("Invalid fixed input registration disposer.");
-				removers.push(remove);
-			}
-		} catch (error) {
-			release();
-			throw error;
-		}
-	};
-	const releaseForProjectLoad = () => {
-		if (!active || released) return;
-		released = true;
-		release();
-	};
-	const restoreAfterProjectLoad = () => {
-		if (!active || !released) return;
-		register();
-		released = false;
-	};
-	const dispose = () => {
-		if (!active) return;
-		active = false;
-		runtime?.off?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.off?.("PROJECT_LOADED", restoreAfterProjectLoad);
-		release();
-	};
-	try {
-		register();
-		runtime?.on?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.on?.("PROJECT_LOADED", restoreAfterProjectLoad);
-	} catch (error) {
-		dispose();
-		throw error;
-	}
-	return dispose;
-}
-function sourceBinding(argument, bundle, read, check = read, format = "json", uiSchema) {
-	return {
-		argument,
-		variants: [{
-			variantId: "default",
-			format,
-			schemaBundle: bundle,
-			...uiSchema ? { uiSchema } : {}
-		}],
-		decode(source) {
-			return {
-				source,
-				format,
-				variantId: "default",
-				data: read(source)
-			};
-		},
-		validateSource(source, context) {
-			try {
-				read(source);
-			} catch {
-				return {
-					source,
-					result: {
-						kind: "invalid",
-						diagnostics: [{ code: "source-decode-invalid" }]
-					}
-				};
-			}
-			try {
-				const descriptors = Object.getOwnPropertyDescriptors(context);
-				if (typeof descriptors.consumerId?.value !== "string" || typeof descriptors.nowMs?.value !== "number" || !Number.isFinite(descriptors.nowMs.value) || !descriptors.settings || !("value" in descriptors.settings)) return {
-					source,
-					result: {
-						kind: "execution-error",
-						diagnostics: [{ code: "owner-context-invalid" }]
-					}
-				};
-			} catch {
-				return {
-					source,
-					result: {
-						kind: "execution-error",
-						diagnostics: [{ code: "owner-context-invalid" }]
-					}
-				};
-			}
-			try {
-				check(source);
-			} catch {
-				return {
-					source,
-					result: {
-						kind: "invalid",
-						diagnostics: [{ code: "source-owner-invalid" }]
-					}
-				};
-			}
-			return {
-				source,
-				result: {
-					kind: "valid",
-					diagnostics: []
-				}
-			};
-		}
-	};
-}
-/**
-* The optional capability keeps legacy hosts and the startup flag safely inactive.
-* Every project load disposes the runtime, which releases the registrations, but the extension
-* stays loaded for the next project, so they are registered again once that project has loaded.
-* Only the returned owner dispose is final.
-*/
-function registerSourceEditors(scratch, definitions) {
-	const host = scratch;
-	const api = host.gui?.blockEditors;
-	if (api?.apiVersion !== 1 || typeof api.registerSourceEditor !== "function") return () => {};
-	const runtime = host.vm?.runtime;
-	const removers = [];
-	let active = true;
-	let released = false;
-	const release = () => {
-		for (const remove of removers.splice(0).reverse()) remove();
-	};
-	const register = () => {
-		try {
-			for (const definition of definitions) removers.push(api.registerSourceEditor.call(api, definition));
-		} catch (error) {
-			release();
-			throw error;
-		}
-	};
-	const releaseForProjectLoad = () => {
-		if (!active || released) return;
-		released = true;
-		release();
-	};
-	const restoreAfterProjectLoad = () => {
-		if (!active || !released) return;
-		register();
-		released = false;
-	};
-	const dispose = () => {
-		if (!active) return;
-		active = false;
-		runtime?.off?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.off?.("PROJECT_LOADED", restoreAfterProjectLoad);
-		release();
-	};
-	try {
-		register();
-		runtime?.on?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.on?.("PROJECT_LOADED", restoreAfterProjectLoad);
-	} catch (error) {
-		dispose();
-		throw error;
-	}
-	return dispose;
-}
-var source = {
-	repository: "https://github.com/kubohiroya/turbowarp-extension-data-editor",
-	path: "src/json-value.ts",
-	symbol: "jsonValueSchema"
-};
-var jsonValueSchemaBundle = Object.freeze({
-	identity: {
-		ownerId: "@kubohiroya/turbowarp-extension-data-editor",
-		contractId: "json-value",
-		revision: "1",
-		variantId: "json-value"
-	},
-	dialect: "2020-12",
-	root: {
-		retrievalUri: "https://kubohiroya.github.io/turbowarp-extension-data-editor/schemas/json-value",
-		document: true,
-		artifact: {
-			role: "canonical-schema",
-			source
-		}
-	},
-	resources: [],
-	provenance: {
-		canonicalSources: [source],
-		generatedFiles: [],
-		referenceSchemas: [],
-		generationSources: []
-	}
-});
-var sourceEditorDefinitions = [
-	{
-		editorId: "json-document-source",
-		opcodes: ["parseJson"],
-		bindings: [sourceBinding("TEXT", jsonValueSchemaBundle, parseJsonDocument)]
-	},
-	{
-		editorId: "yaml-document-source",
-		opcodes: ["parseYaml"],
-		bindings: [sourceBinding("TEXT", jsonValueSchemaBundle, parseYamlDocument, parseYamlDocument, "yaml")]
-	},
-	{
-		editorId: "json-path-value-source",
-		opcodes: ["setJsonAtPath"],
-		bindings: [sourceBinding("VALUE", jsonValueSchemaBundle, parseJson$1)]
-	}
-].map(({ editorId, opcodes, bindings }) => ({
-	apiVersion: 1,
-	extensionId: extensionConfig.id,
-	editorId,
-	opcodes: opcodes.map((opcode) => `${extensionConfig.id}_${opcode}`),
-	bindings,
-	validationContext: () => ({
-		consumerId: extensionConfig.id,
-		nowMs: Date.now(),
-		settings: null
-	})
-}));
 var block_definitions_default = {
 	extensionName: "Structured Data",
 	menus: { "documentTreePositions": {
@@ -9037,9 +8717,520 @@ var block_definitions_default = {
 				"supported": true,
 				"irOperation": "structuredData.schemaOf"
 			}
+		},
+		{
+			"opcode": "lastError",
+			"blockType": "REPORTER",
+			"text": "last structured data error",
+			"description": "Return why the most recent block of this extension failed, starting with a stable error code, or an empty string when it succeeded.",
+			"arguments": {},
+			"resultType": "string",
+			"effect": "pure",
+			"immutable": true,
+			"errors": [],
+			"server": { "supported": false }
 		}
 	]
 };
+/** The argument every block that can fail carries. Projects save it, so the name and values are fixed. */
+var FAILURE_ARGUMENT = "ON_ERROR";
+var FAILURE_MENU = "failureMode";
+var FAILURE_MODES = ["continue", "stop"];
+var failureModeText = {
+	continue: "if it fails, continue",
+	stop: "if it fails, stop this script"
+};
+/** Merged into the extension's Japanese messages, by English text. */
+var failureJapanese = {
+	[failureModeText.continue]: "失敗しても続行する",
+	[failureModeText.stop]: "失敗したら止める",
+	"When it fails": "失敗したとき",
+	"Structured Data: a block failed": "構造化データ：ブロックが失敗しました",
+	Close: "閉じる"
+};
+/** `last structured data error` reports failures and cannot fail itself. */
+var canFail = (opcode) => opcode !== "lastError";
+/**
+* These blocks open the source editor, which writes text inputs only, and a block has one editor.
+* Their setting is chosen on the block itself.
+*/
+var SOURCE_EDITOR_OPCODES = /* @__PURE__ */ new Set([
+	"parseJson",
+	"parseYaml",
+	"setJsonAtPath"
+]);
+/** Blocks saved before the setting existed have no value, and continue. */
+var failureModeOf = (value) => value === "stop" ? "stop" : "continue";
+function describeFailure(error, args) {
+	const known = error instanceof StructuredDataError;
+	const code = known ? error.code : "UNKNOWN";
+	const message = known ? error.message : `${code}: ${error instanceof Error ? error.message : String(error)}`;
+	const name = (known ? error.details.dataName : void 0) ?? args.NAME;
+	const path = (known ? error.details.path : void 0) ?? args.PATH;
+	const where = [...name === void 0 ? [] : [`name: ${brief(name)}`], ...path === void 0 ? [] : [`path: ${brief(path)}`]];
+	return {
+		code,
+		message,
+		text: where.length === 0 ? message : `${message} (${where.join(", ")})`
+	};
+}
+var brief = (value) => {
+	const text = String(value);
+	return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+};
+/**
+* Gives blocks saved before the setting existed the value the palette would, because an editor form
+* opens only when the block and the VM hold the same fields. Each sprite is checked once.
+*/
+function addMissingFailureModes(targets, opcodes, checked) {
+	for (const target of targets) {
+		const { isOriginal, blocks } = target;
+		if (isOriginal === false || checked.has(target)) continue;
+		checked.add(target);
+		for (const block of Object.values(blocks?._blocks ?? {})) {
+			if (!opcodes.has(block.opcode) || block.fields?.["ON_ERROR"]) continue;
+			block.fields = {
+				...block.fields,
+				[FAILURE_ARGUMENT]: {
+					name: FAILURE_ARGUMENT,
+					value: "continue"
+				}
+			};
+		}
+	}
+}
+var HIDE_DEFAULT_EXTENSION = `${extensionConfig.id}_hide_default_failure_mode`;
+/**
+* Keeps the setting off a block while it has its default, since the block's form edits it, and shows
+* it once it says "stop". Returns false when this Blockly cannot do that; the setting then stays visible.
+*/
+function registerHideDefault(blockly) {
+	const extensions = blockly?.Extensions;
+	if (typeof extensions?.register !== "function") return false;
+	if (extensions.ALL_ && HIDE_DEFAULT_EXTENSION in extensions.ALL_) return true;
+	extensions.register(HIDE_DEFAULT_EXTENSION, function() {
+		const update = () => {
+			const field = this.getField(FAILURE_ARGUMENT);
+			field?.setVisible(field.getValue() !== "continue");
+		};
+		update();
+		const render = this.render;
+		if (typeof render !== "function") return;
+		this.render = (...args) => {
+			update();
+			return render.apply(this, args);
+		};
+	});
+	return true;
+}
+var block_editor_fixed_inputs_schema_default = {
+	$schema: "https://json-schema.org/draft/2020-12/schema",
+	$id: "https://kubohiroya.github.io/turbowarp-structured-data/schemas/block-editor-fixed-inputs.schema.json",
+	$defs: {
+		"forEachAtPath": {
+			"type": "object",
+			"properties": { "MAX": {
+				"type": "integer",
+				"minimum": 1,
+				"maximum": 1e3
+			} },
+			"required": ["MAX"],
+			"additionalProperties": true
+		},
+		"failureMode": {
+			"type": "object",
+			"properties": { "ON_ERROR": {
+				"type": "string",
+				"enum": ["continue", "stop"]
+			} },
+			"additionalProperties": true
+		}
+	}
+};
+var source$1 = {
+	repository: "turbowarp-structured-data",
+	path: "schemas/block-editor-fixed-inputs.schema.json",
+	symbol: "#/$defs/forEachAtPath/properties/MAX"
+};
+/** The on-disk owner Schema is canonical; this is its single-field projection. */
+var fixedInputSchemaBundle = {
+	identity: {
+		ownerId: "turbowarp-structured-data",
+		contractId: "forEachAtPath.MAX",
+		revision: "fixed-inputs-v1",
+		variantId: "default"
+	},
+	dialect: "2020-12",
+	root: {
+		retrievalUri: "https://kubohiroya.github.io/turbowarp-structured-data/schemas/forEachAtPath-MAX.schema.json",
+		document: block_editor_fixed_inputs_schema_default.$defs.forEachAtPath.properties.MAX,
+		artifact: {
+			role: "canonical-schema",
+			source: source$1
+		}
+	},
+	resources: [],
+	provenance: {
+		canonicalSources: [source$1, {
+			repository: "turbowarp-structured-data",
+			path: "src/core.ts",
+			symbol: "iterationEntries"
+		}],
+		generatedFiles: [{
+			repository: "turbowarp-structured-data",
+			path: "docs/schemas/block-editor-fixed-inputs.schema.json"
+		}],
+		referenceSchemas: [],
+		generationSources: [{
+			repository: "turbowarp-structured-data",
+			path: "scripts/generate-fixed-input-docs.mjs"
+		}]
+	}
+};
+var failureSource = {
+	...source$1,
+	symbol: "#/$defs/failureMode/properties/ON_ERROR"
+};
+/** What a block does when it fails. Shared by every block that can fail. */
+var failureModeSchemaBundle = {
+	...fixedInputSchemaBundle,
+	identity: {
+		ownerId: "turbowarp-structured-data",
+		contractId: "failureMode.ON_ERROR",
+		revision: "fixed-inputs-v1",
+		variantId: "default"
+	},
+	root: {
+		retrievalUri: "https://kubohiroya.github.io/turbowarp-structured-data/schemas/failureMode-ON_ERROR.schema.json",
+		document: block_editor_fixed_inputs_schema_default.$defs.failureMode.properties.ON_ERROR,
+		artifact: {
+			role: "canonical-schema",
+			source: failureSource
+		}
+	},
+	provenance: {
+		...fixedInputSchemaBundle.provenance,
+		canonicalSources: [failureSource, {
+			repository: "turbowarp-structured-data",
+			path: "src/failure-mode.ts",
+			symbol: "FAILURE_MODES"
+		}]
+	}
+};
+var maximumBinding = {
+	argument: "MAX",
+	schemaBundle: fixedInputSchemaBundle,
+	control: {
+		kind: "number",
+		label: "MAX"
+	},
+	read(value) {
+		if (typeof value !== "string" && typeof value !== "number") throw new TypeError("Expected a literal maximum.");
+		if (typeof value === "string" && value.trim() === "") throw new TypeError("Blank maximum stays readonly.");
+		const number = Number(value);
+		if (!Number.isFinite(number)) throw new TypeError("Maximum must be finite.");
+		return number;
+	},
+	encode(value) {
+		const parsed = parseFixedNumberInput(value);
+		if (parsed.kind !== "valid") throw new TypeError("Expected a finite numeric token.");
+		return parsed.token;
+	},
+	validateCandidate(value) {
+		const parsed = parseFixedNumberInput(value);
+		return parsed.kind === "valid" && Number.isInteger(parsed.value) && parsed.value >= 1 && parsed.value <= 1e3 ? [] : [{
+			path: "/inputs/MAX",
+			message: "Maximum must be an integer from 1 to 1000."
+		}];
+	}
+};
+/** Labels follow the editor's language; the saved values do not. */
+var failureModeBinding = (translate) => ({
+	argument: FAILURE_ARGUMENT,
+	schemaBundle: failureModeSchemaBundle,
+	control: {
+		kind: "enum",
+		label: translate("When it fails"),
+		choices: FAILURE_MODES.map((value) => ({
+			value,
+			label: translate(failureModeText[value])
+		}))
+	},
+	read(value) {
+		if (typeof value !== "string") throw new TypeError("Expected a failure mode.");
+		return value;
+	},
+	encode(value) {
+		if (!isFailureMode(value)) throw new TypeError("Unsupported failure mode.");
+		return value;
+	},
+	validateCandidate: (value) => isFailureMode(value) ? [] : [{
+		path: `/inputs/${FAILURE_ARGUMENT}`,
+		message: "Unsupported failure mode."
+	}]
+});
+var isFailureMode = (value) => FAILURE_MODES.includes(value);
+var validationContext = () => ({
+	consumerId: extensionConfig.id,
+	nowMs: Date.now(),
+	settings: null
+});
+function createFixedInputEditorDefinitions(translate = (text) => text) {
+	const failureMode = failureModeBinding(translate);
+	return [{
+		apiVersion: 1,
+		extensionId: extensionConfig.id,
+		editorId: "forEachAtPath-fixed-inputs",
+		opcodes: [`${extensionConfig.id}_forEachAtPath`],
+		contractId: "turbowarp-structured-data:forEachAtPath.MAX",
+		contractRevision: "fixed-inputs-v2",
+		bindings: [maximumBinding, failureMode],
+		validationContext
+	}, {
+		apiVersion: 1,
+		extensionId: extensionConfig.id,
+		editorId: "failure-mode-fixed-inputs",
+		opcodes: block_definitions_default.blocks.map(({ opcode }) => opcode).filter((opcode) => canFail(opcode) && opcode !== "forEachAtPath" && !SOURCE_EDITOR_OPCODES.has(opcode)).map((opcode) => `${extensionConfig.id}_${opcode}`),
+		contractId: "turbowarp-structured-data:failureMode",
+		contractRevision: "fixed-inputs-v1",
+		bindings: [failureMode],
+		validationContext
+	}];
+}
+createFixedInputEditorDefinitions();
+/**
+* Register metadata only; the GUI startup capability owns editor activation.
+* Every project load disposes the runtime, which releases the registrations, but the extension
+* stays loaded for the next project, so they are registered again once that project has loaded.
+* Only the returned owner dispose is final.
+*/
+function registerFixedInputEditors(scratch, definitions, runtimeOverride) {
+	const host = scratch;
+	const api = host.gui?.blockEditors;
+	if (!definitions.length || api?.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function") return () => {};
+	const runtime = runtimeOverride ?? host.vm?.runtime;
+	const removers = [];
+	let active = true;
+	let released = false;
+	const release = () => {
+		for (const remove of removers.splice(0).reverse()) remove();
+	};
+	const register = () => {
+		try {
+			for (const definition of definitions) {
+				const remove = api.registerFixedInputEditor.call(api, definition);
+				if (typeof remove !== "function") throw new TypeError("Invalid fixed input registration disposer.");
+				removers.push(remove);
+			}
+		} catch (error) {
+			release();
+			throw error;
+		}
+	};
+	const releaseForProjectLoad = () => {
+		if (!active || released) return;
+		released = true;
+		release();
+	};
+	const restoreAfterProjectLoad = () => {
+		if (!active || !released) return;
+		register();
+		released = false;
+	};
+	const dispose = () => {
+		if (!active) return;
+		active = false;
+		runtime?.off?.("RUNTIME_DISPOSED", releaseForProjectLoad);
+		runtime?.off?.("PROJECT_LOADED", restoreAfterProjectLoad);
+		release();
+	};
+	try {
+		register();
+		runtime?.on?.("RUNTIME_DISPOSED", releaseForProjectLoad);
+		runtime?.on?.("PROJECT_LOADED", restoreAfterProjectLoad);
+	} catch (error) {
+		dispose();
+		throw error;
+	}
+	return dispose;
+}
+function sourceBinding(argument, bundle, read, check = read, format = "json", uiSchema) {
+	return {
+		argument,
+		variants: [{
+			variantId: "default",
+			format,
+			schemaBundle: bundle,
+			...uiSchema ? { uiSchema } : {}
+		}],
+		decode(source) {
+			return {
+				source,
+				format,
+				variantId: "default",
+				data: read(source)
+			};
+		},
+		validateSource(source, context) {
+			try {
+				read(source);
+			} catch {
+				return {
+					source,
+					result: {
+						kind: "invalid",
+						diagnostics: [{ code: "source-decode-invalid" }]
+					}
+				};
+			}
+			try {
+				const descriptors = Object.getOwnPropertyDescriptors(context);
+				if (typeof descriptors.consumerId?.value !== "string" || typeof descriptors.nowMs?.value !== "number" || !Number.isFinite(descriptors.nowMs.value) || !descriptors.settings || !("value" in descriptors.settings)) return {
+					source,
+					result: {
+						kind: "execution-error",
+						diagnostics: [{ code: "owner-context-invalid" }]
+					}
+				};
+			} catch {
+				return {
+					source,
+					result: {
+						kind: "execution-error",
+						diagnostics: [{ code: "owner-context-invalid" }]
+					}
+				};
+			}
+			try {
+				check(source);
+			} catch {
+				return {
+					source,
+					result: {
+						kind: "invalid",
+						diagnostics: [{ code: "source-owner-invalid" }]
+					}
+				};
+			}
+			return {
+				source,
+				result: {
+					kind: "valid",
+					diagnostics: []
+				}
+			};
+		}
+	};
+}
+/**
+* The optional capability keeps legacy hosts and the startup flag safely inactive.
+* Every project load disposes the runtime, which releases the registrations, but the extension
+* stays loaded for the next project, so they are registered again once that project has loaded.
+* Only the returned owner dispose is final.
+*/
+function registerSourceEditors(scratch, definitions) {
+	const host = scratch;
+	const api = host.gui?.blockEditors;
+	if (api?.apiVersion !== 1 || typeof api.registerSourceEditor !== "function") return () => {};
+	const runtime = host.vm?.runtime;
+	const removers = [];
+	let active = true;
+	let released = false;
+	const release = () => {
+		for (const remove of removers.splice(0).reverse()) remove();
+	};
+	const register = () => {
+		try {
+			for (const definition of definitions) removers.push(api.registerSourceEditor.call(api, definition));
+		} catch (error) {
+			release();
+			throw error;
+		}
+	};
+	const releaseForProjectLoad = () => {
+		if (!active || released) return;
+		released = true;
+		release();
+	};
+	const restoreAfterProjectLoad = () => {
+		if (!active || !released) return;
+		register();
+		released = false;
+	};
+	const dispose = () => {
+		if (!active) return;
+		active = false;
+		runtime?.off?.("RUNTIME_DISPOSED", releaseForProjectLoad);
+		runtime?.off?.("PROJECT_LOADED", restoreAfterProjectLoad);
+		release();
+	};
+	try {
+		register();
+		runtime?.on?.("RUNTIME_DISPOSED", releaseForProjectLoad);
+		runtime?.on?.("PROJECT_LOADED", restoreAfterProjectLoad);
+	} catch (error) {
+		dispose();
+		throw error;
+	}
+	return dispose;
+}
+var source = {
+	repository: "https://github.com/kubohiroya/turbowarp-extension-data-editor",
+	path: "src/json-value.ts",
+	symbol: "jsonValueSchema"
+};
+var jsonValueSchemaBundle = Object.freeze({
+	identity: {
+		ownerId: "@kubohiroya/turbowarp-extension-data-editor",
+		contractId: "json-value",
+		revision: "1",
+		variantId: "json-value"
+	},
+	dialect: "2020-12",
+	root: {
+		retrievalUri: "https://kubohiroya.github.io/turbowarp-extension-data-editor/schemas/json-value",
+		document: true,
+		artifact: {
+			role: "canonical-schema",
+			source
+		}
+	},
+	resources: [],
+	provenance: {
+		canonicalSources: [source],
+		generatedFiles: [],
+		referenceSchemas: [],
+		generationSources: []
+	}
+});
+var sourceEditorDefinitions = [
+	{
+		editorId: "json-document-source",
+		opcodes: ["parseJson"],
+		bindings: [sourceBinding("TEXT", jsonValueSchemaBundle, parseJsonDocument)]
+	},
+	{
+		editorId: "yaml-document-source",
+		opcodes: ["parseYaml"],
+		bindings: [sourceBinding("TEXT", jsonValueSchemaBundle, parseYamlDocument, parseYamlDocument, "yaml")]
+	},
+	{
+		editorId: "json-path-value-source",
+		opcodes: ["setJsonAtPath"],
+		bindings: [sourceBinding("VALUE", jsonValueSchemaBundle, parseJson$1)]
+	}
+].map(({ editorId, opcodes, bindings }) => ({
+	apiVersion: 1,
+	extensionId: extensionConfig.id,
+	editorId,
+	opcodes: opcodes.map((opcode) => `${extensionConfig.id}_${opcode}`),
+	bindings,
+	validationContext: () => ({
+		consumerId: extensionConfig.id,
+		nowMs: Date.now(),
+		settings: null
+	})
+}));
 var NAMED_DATA_REGISTRY_SYMBOL_KEY = "@kubohiroya/turbowarp-named-data/registry";
 var NAMED_DATA_REGISTRY_SYMBOL = Symbol.for(NAMED_DATA_REGISTRY_SYMBOL_KEY);
 var NAMED_DATA_NAMESPACE_PATTERN = /^[a-z][a-z0-9.-]{0,63}$/u;
@@ -9446,6 +9637,65 @@ Object.freeze({
 	NAMED_DATA_REGISTRY_MVP: configuredFlag("NAMED_DATA_REGISTRY_MVP"),
 	NAMED_DATA_SCHEMA_REF: configuredFlag("NAMED_DATA_SCHEMA_REF")
 });
+var MAX_LINES = 5;
+/**
+* A small notice over the editor. It holds plain text only, never takes the focus, and lets clicks
+* outside it through.
+*/
+function createFailureNotice(document, labels) {
+	const seen = /* @__PURE__ */ new Set();
+	let root = null;
+	let list = null;
+	const hide = () => {
+		root?.remove();
+		root = list = null;
+	};
+	const open = () => {
+		root = document.createElement("div");
+		root.setAttribute("role", "status");
+		root.dataset.structuredDataFailures = "";
+		root.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10000;box-sizing:border-box;max-width:min(480px,calc(100vw - 32px));padding:10px 40px 10px 14px;border-radius:8px;border:1px solid #d9822b;background:#fff8ee;color:#3d2a12;font:13px/1.5 sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);overflow-wrap:anywhere";
+		const title = document.createElement("strong");
+		title.textContent = labels.title;
+		list = document.createElement("ul");
+		list.style.cssText = "margin:4px 0 0;padding-left:18px";
+		const close = document.createElement("button");
+		close.type = "button";
+		close.title = labels.close;
+		close.setAttribute("aria-label", labels.close);
+		close.style.cssText = "position:absolute;top:6px;right:6px;width:28px;height:28px;padding:6px;border:0;background:none;color:inherit;cursor:pointer";
+		const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+		icon.setAttribute("viewBox", "0 0 16 16");
+		icon.setAttribute("aria-hidden", "true");
+		const cross = document.createElementNS("http://www.w3.org/2000/svg", "path");
+		cross.setAttribute("d", "M3 3l10 10M13 3L3 13");
+		cross.setAttribute("stroke", "currentColor");
+		cross.setAttribute("stroke-width", "2");
+		cross.setAttribute("stroke-linecap", "round");
+		icon.append(cross);
+		close.append(icon);
+		close.addEventListener("click", hide);
+		root.append(title, list, close);
+		document.body.append(root);
+		return list;
+	};
+	return {
+		show(key, text) {
+			if (seen.has(key)) return false;
+			seen.add(key);
+			const lines = list ?? open();
+			const line = document.createElement("li");
+			line.textContent = text;
+			lines.append(line);
+			while (lines.children.length > MAX_LINES) lines.firstElementChild?.remove();
+			return true;
+		},
+		clear() {
+			seen.clear();
+			hide();
+		}
+	};
+}
 var STRUCTURED_DATA_NAMESPACE = "structured";
 var STRUCTURED_BODY_MAX_BYTES = 262144;
 var StructuredDataNamedDataProvider = class {
@@ -9572,10 +9822,12 @@ var japanese = {
 	deleteSchema: "Schema [SCHEMA_ID] 版 [VERSION] を削除する",
 	parseJsonWithSchema: "JSON [TEXT] を Schema [SCHEMA_ID] 版 [VERSION] で検証して [NAME] として読み込む",
 	parseYamlWithSchema: "YAML [TEXT] を Schema [SCHEMA_ID] 版 [VERSION] で検証して [NAME] として読み込む",
-	schemaOf: "[NAME] の Schema"
+	schemaOf: "[NAME] の Schema",
+	lastError: "直前の構造化データのエラー"
 };
 var blockDefinitions = block_definitions_default.blocks;
 var menuDefinitions = block_definitions_default.menus;
+var FAILURE_OPCODES = new Set(blockDefinitions.filter(({ opcode }) => canFail(opcode)).map(({ opcode }) => `${extensionConfig.id}_${opcode}`));
 /** Blocks that only appear while the startup-fixed schema flag is on. */
 var SCHEMA_OPCODES = /* @__PURE__ */ new Set([
 	"defineSchema",
@@ -9590,6 +9842,8 @@ var SCHEMA_OPCODES = /* @__PURE__ */ new Set([
 ]);
 /** Blocks that only appear while the startup-fixed document tree flag is on. */
 var DOCUMENT_TREE_OPCODES = /* @__PURE__ */ new Set(["copyDocumentTree"]);
+/** Blocks run through a method of this name, so the opcode's own method keeps throwing for API callers. */
+var blockMethod = (opcode) => `runBlock_${opcode}`;
 var StructuredDataExtension = class {
 	observe(target, scope, sink) {
 		if (this.disposed || !this.enabled) throw new StructuredDataError("DATA_NOT_FOUND", "Observation unavailable.");
@@ -9622,6 +9876,9 @@ var StructuredDataExtension = class {
 		this.schemaEnabled = schemaEnabled;
 		this.documentSourceEnabled = documentSourceEnabled;
 		this.documentTreeEnabled = documentTreeEnabled;
+		this.lastFailure = "";
+		this.hidesDefaultFailureMode = false;
+		this.failureModesChecked = /* @__PURE__ */ new WeakSet();
 		this.disposed = false;
 		this.sourceProjections = /* @__PURE__ */ new Set();
 		this.registries = /* @__PURE__ */ new WeakMap();
@@ -9632,20 +9889,31 @@ var StructuredDataExtension = class {
 		this.observationEpoch = 0;
 		this.nextRevision = 1;
 		this.enabled = enabled;
-		if (enabled) this.scratch.translate?.setup?.({ ja: Object.fromEntries(blockDefinitions.flatMap(({ opcode, text }) => japanese[opcode] ? [["_" + text, japanese[opcode]]] : [])) });
+		if (enabled) this.scratch.translate?.setup?.({ ja: Object.fromEntries(blockDefinitions.flatMap(({ opcode, text }) => japanese[opcode] ? [["_" + text, japanese[opcode]]] : []).concat(Object.entries(failureJapanese).map(([text, translated]) => ["_" + text, translated]))) });
 		if (enabled) this.observations.install(this);
+		for (const block of blockDefinitions) this.installBlock(block);
 		this.unregisterSourceEditors = registerSourceEditors(this.scratch, enabled ? sourceEditorDefinitions : []);
 		const runtime = this.scratch.vm?.runtime;
 		const onDispose = () => this.clearRuntimeState();
 		const onStop = () => this.clearRuntimeState();
+		const onStart = () => this.clearFailures();
+		const onLoad = () => {
+			onStop();
+			if (!enabled) return;
+			this.clearFailures();
+			this.addMissingFailureModes();
+		};
+		const onChange = () => this.addMissingFailureModes();
 		this.releaseRuntimeListeners = () => {
 			runtime?.off?.("RUNTIME_DISPOSED", onDispose);
 			runtime?.off?.("PROJECT_STOP_ALL", onStop);
-			runtime?.off?.("PROJECT_LOADED", onStop);
+			runtime?.off?.("PROJECT_LOADED", onLoad);
+			runtime?.off?.("PROJECT_START", onStart);
+			runtime?.off?.("PROJECT_CHANGED", onChange);
 		};
 		let unregisterFixed = () => {};
 		try {
-			unregisterFixed = registerFixedInputEditors(this.scratch, enabled ? fixedInputEditorDefinitions : []);
+			unregisterFixed = registerFixedInputEditors(this.scratch, enabled ? createFixedInputEditorDefinitions((text) => this.scratch.translate?.(text) ?? text) : []);
 			this.unregisterFixedInputEditors = unregisterFixed;
 			if (namedDataEnabled) {
 				this.namedDataProvider = new StructuredDataNamedDataProvider({
@@ -9659,7 +9927,11 @@ var StructuredDataExtension = class {
 				}
 			}
 			runtime?.on?.("RUNTIME_DISPOSED", onDispose);
-			runtime?.on?.("PROJECT_LOADED", onStop);
+			runtime?.on?.("PROJECT_LOADED", onLoad);
+			if (enabled) {
+				runtime?.on?.("PROJECT_START", onStart);
+				runtime?.on?.("PROJECT_CHANGED", onChange);
+			}
 			runtime?.on?.("PROJECT_STOP_ALL", onStop);
 		} catch (error) {
 			this.releaseRuntimeListeners();
@@ -9669,6 +9941,62 @@ var StructuredDataExtension = class {
 			this.namedDataRegistration?.unregister().catch(() => {});
 			throw error;
 		}
+		if (enabled) {
+			this.addMissingFailureModes();
+			this.connectEditor();
+		}
+	}
+	/** Runs once the editor has its Blockly. Nothing here is needed to run a project. */
+	connectEditor() {
+		this.scratch.gui?.getBlockly?.().then((blockly) => {
+			if (this.disposed) return;
+			if (typeof document !== "undefined") this.notice = createFailureNotice(document, {
+				title: this.scratch.translate("Structured Data: a block failed"),
+				close: this.scratch.translate("Close")
+			});
+			const editors = this.scratch.gui?.blockEditors;
+			if (editors?.apiVersion !== 1 || typeof editors.registerFixedInputEditor !== "function") return;
+			this.hidesDefaultFailureMode = registerHideDefault(blockly);
+			if (!this.hidesDefaultFailureMode) return;
+			this.scratch.vm?.extensionManager?.refreshBlocks?.(extensionConfig.id)?.catch(() => void 0);
+		}).catch(() => void 0);
+	}
+	addMissingFailureModes() {
+		addMissingFailureModes(this.scratch.vm?.runtime?.targets ?? [], FAILURE_OPCODES, this.failureModesChecked);
+	}
+	clearFailures() {
+		this.lastFailure = "";
+		this.notice?.clear();
+	}
+	installBlock({ opcode, blockType }) {
+		const methods = this;
+		methods[blockMethod(opcode)] = (args, util) => {
+			if (!canFail(opcode)) return methods[opcode](args, util);
+			const monitored = util.thread.updateMonitor === true;
+			const resumed = opcode === "forEachAtPath" && Boolean(util.stackFrame["structuredDataLoopState"]);
+			try {
+				const result = methods[opcode](args, util);
+				if (!monitored && !resumed) this.lastFailure = "";
+				return result;
+			} catch (error) {
+				if (!monitored) this.reportFailure(error, args, util);
+				return blockType === "BOOLEAN" ? false : blockType === "REPORTER" ? "" : void 0;
+			}
+		};
+	}
+	reportFailure(error, args, util) {
+		const failure = describeFailure(error, args);
+		this.lastFailure = failure.text;
+		const runtime = this.scratch.vm?.runtime;
+		const blockId = runningBlockId(util.thread);
+		if (failureModeOf(args["ON_ERROR"]) === "stop") runtime?.sequencer?.retireThread(util.thread);
+		if (!this.notice) return;
+		const sprite = util.target.getName?.();
+		const isNew = this.notice.show(`${blockId ?? ""}/${failure.code}`, sprite ? `${sprite}: ${failure.text}` : failure.text);
+		if (!blockId || !(isNew || util.thread.stackClick)) return;
+		try {
+			runtime?.visualReport?.(util.target, blockId, failure.text);
+		} catch {}
 	}
 	/** Explicitly project preserved source into this extension's transient target bindings. */
 	createSourceProjection(documents) {
@@ -9699,26 +10027,37 @@ var StructuredDataExtension = class {
 		this.releaseRuntimeListeners();
 		this.unregisterFixedInputEditors();
 		this.unregisterSourceEditors();
+		this.clearFailures();
 		await this.namedDataRegistration?.unregister();
 		this.unbindNamedDataRegistryLifecycle?.();
 	}
 	getInfo() {
 		const visible = this.enabled ? blockDefinitions.filter((block) => (this.schemaEnabled || !SCHEMA_OPCODES.has(block.opcode)) && (this.documentTreeEnabled || !DOCUMENT_TREE_OPCODES.has(block.opcode))) : [];
 		const menuIds = new Set(visible.flatMap((block) => Object.values(block.arguments).flatMap((argument) => argument.menu ?? [])));
+		const failureMenu = {
+			acceptReporters: false,
+			items: FAILURE_MODES.map((value) => ({
+				text: this.scratch.translate(failureModeText[value]),
+				value
+			}))
+		};
 		return {
 			id: extensionConfig.id,
 			name: this.scratch.translate(block_definitions_default.extensionName),
 			docsURI: extensionConfig.docsURI,
 			blockIconURI: extensionConfig.blockIconURI,
 			blocks: visible.map((block) => this.toScratchBlock(block)),
-			menus: Object.fromEntries([...menuIds].map((id) => {
-				const menu = menuDefinitions[id];
-				if (!menu) throw new Error(`Unknown menu: ${id}`);
-				return [id, {
-					acceptReporters: menu.acceptReporters,
-					items: [...menu.items]
-				}];
-			}))
+			menus: {
+				...Object.fromEntries([...menuIds].map((id) => {
+					const menu = menuDefinitions[id];
+					if (!menu) throw new Error(`Unknown menu: ${id}`);
+					return [id, {
+						acceptReporters: menu.acceptReporters,
+						items: [...menu.items]
+					}];
+				})),
+				...visible.length === 0 ? {} : { [FAILURE_MENU]: failureMenu }
+			}
 		};
 	}
 	parseJson(args, util) {
@@ -9921,6 +10260,9 @@ var StructuredDataExtension = class {
 			version: reference.version
 		});
 	}
+	lastError() {
+		return this.lastFailure;
+	}
 	/** Parses a document and binds it only when the whole value matches the referenced Schema. */
 	storeWithSchema(args, util, decode, nativeRepresentation) {
 		this.requireSchemaSupport();
@@ -10045,15 +10387,22 @@ var StructuredDataExtension = class {
 		this.nextRevision = 1;
 	}
 	toScratchBlock(block) {
+		const failing = canFail(block.opcode);
 		return {
 			opcode: block.opcode,
+			func: blockMethod(block.opcode),
 			blockType: this.scratch.BlockType[block.blockType],
-			text: this.scratch.translate(block.text),
+			text: this.scratch.translate(block.text) + (failing ? ` [${FAILURE_ARGUMENT}]` : ""),
+			...failing && this.hidesDefaultFailureMode && !SOURCE_EDITOR_OPCODES.has(block.opcode) ? { extensions: [HIDE_DEFAULT_EXTENSION] } : {},
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => [name, {
 				type: this.scratch.ArgumentType[argument.type],
 				defaultValue: argument.defaultValue,
 				...argument.menu === void 0 ? {} : { menu: argument.menu }
-			}]))
+			}]).concat(failing ? [[FAILURE_ARGUMENT, {
+				type: this.scratch.ArgumentType.STRING,
+				defaultValue: "continue",
+				menu: FAILURE_MENU
+			}]] : []))
 		};
 	}
 };

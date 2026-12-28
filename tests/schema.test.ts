@@ -79,16 +79,16 @@ describe('the schema flag', () => {
     const opcodes = (
       new StructuredDataExtension(Scratch, true, false, false).getInfo() as {blocks: Array<{opcode: string}>}
     ).blocks.map((block) => block.opcode);
-    expect(opcodes).toHaveLength(24);
+    expect(opcodes).toHaveLength(25);
     expect(opcodes).not.toContain('parseJsonWithSchema');
 
     const byDefault = (new StructuredDataExtension(Scratch).getInfo() as {blocks: Array<{opcode: string}>}).blocks;
     const withFlag = (withSchema().getInfo() as {blocks: Array<{opcode: string}>}).blocks.map(
       (block) => block.opcode
     );
-    expect(withFlag).toHaveLength(33);
+    expect(withFlag).toHaveLength(34);
     expect(byDefault.map((block) => block.opcode)).toEqual(withFlag);
-    expect(withFlag.slice(24)).toEqual([
+    expect(withFlag.slice(24, -1)).toEqual([
       'defineSchema', 'beginSchema', 'addSchemaProperty', 'commitSchema', 'hasSchema',
       'deleteSchema', 'parseJsonWithSchema', 'parseYamlWithSchema', 'schemaOf'
     ]);

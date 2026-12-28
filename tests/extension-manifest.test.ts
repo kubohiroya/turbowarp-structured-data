@@ -16,7 +16,7 @@ describe('extension API manifest', () => {
     const manifest = createExtensionManifest(extensionConfig.id, source, options);
 
     expect(manifest.formatVersion).toBe(2);
-    expect(manifest.blocks).toHaveLength(34);
+    expect(manifest.blocks).toHaveLength(35);
     for (const block of manifest.blocks) {
       expect(block.resultType).toBeDefined();
       expect(block.effect).toBeDefined();
@@ -30,7 +30,7 @@ describe('extension API manifest', () => {
     }
     expect(
       manifest.blocks.filter((block) => block.server?.supported !== true).map((block) => block.opcode)
-    ).toEqual(['copyDocumentTree']);
+    ).toEqual(['copyDocumentTree', 'lastError']);
   });
 
   it('declares the document tree copy as browser-only with the parse JSON naming errors', () => {

@@ -14,6 +14,11 @@ export declare class StructuredDataExtension implements TurboWarpExtension {
     private readonly schemaEnabled;
     private readonly documentSourceEnabled;
     private readonly documentTreeEnabled;
+    private lastFailure;
+    /** Set once the editor's Blockly is there; a player has none and shows no warnings. */
+    private notice?;
+    private hidesDefaultFailureMode;
+    private readonly failureModesChecked;
     private readonly enabled;
     private disposed;
     private readonly releaseRuntimeListeners;
@@ -37,6 +42,12 @@ export declare class StructuredDataExtension implements TurboWarpExtension {
     private readonly namedDataRegistration?;
     private readonly unbindNamedDataRegistryLifecycle?;
     constructor(scratch: ScratchApi, enabled?: boolean, namedDataEnabled?: boolean, schemaEnabled?: boolean, documentSourceEnabled?: boolean, documentTreeEnabled?: boolean);
+    /** Runs once the editor has its Blockly. Nothing here is needed to run a project. */
+    private connectEditor;
+    private addMissingFailureModes;
+    private clearFailures;
+    private installBlock;
+    private reportFailure;
     /** Explicitly project preserved source into this extension's transient target bindings. */
     createSourceProjection(documents: SourceDocumentRegistry): Readonly<{
         project(target: object, name: string, reference: import("@kubohiroya/turbowarp-document-data/composition").SourceDocumentReference): import("./document-source.js").SourceProjection;
@@ -167,6 +178,7 @@ export declare class StructuredDataExtension implements TurboWarpExtension {
     schemaOf(args: {
         NAME: unknown;
     }, util: ScratchBlockUtility): string;
+    lastError(): string;
     /** Parses a document and binds it only when the whole value matches the referenced Schema. */
     private storeWithSchema;
     /**

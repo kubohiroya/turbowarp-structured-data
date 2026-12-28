@@ -54,6 +54,11 @@ declare const operations: {
 };
 type Code = keyof typeof operations;
 type Registry = Map<string, StructuredDataBinding>;
+/**
+ * The block being run. In the interpreter peekStack() names the enclosing command, while frame.op
+ * changes for each nested reporter. Compiled blocks use the stack.
+ */
+export declare function runningBlockId(running: object): string | undefined;
 export declare class Observations {
     private readonly registry;
     private watches;

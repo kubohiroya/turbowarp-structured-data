@@ -1,11 +1,11 @@
-import {LOOP_STATE, Observations, type ObservationSink} from './observation.js';
+import {LOOP_STATE, Observations, runningBlockId, type ObservationSink} from './observation.js';
 import {checkSize, editArray} from './collection.js';
 import {isStructuredDocumentSourceEnabled, isStructuredDocumentTreeEnabled} from './config.js';
 import {createDocumentSourceProjection, createReadonlySchemaResolver} from './document-source.js';
 import {copyDocumentTree, parseDocumentTreePositions} from './document-tree.js';
 import type {SourceDocumentRegistry} from '@kubohiroya/turbowarp-document-data/composition';
 import type {ScratchApi, TurboWarpExtension, ScratchBlockUtility} from './runtime-api.js';
-import {fixedInputEditorDefinitions, registerFixedInputEditors} from './fixed-input-editors.js';
+import {createFixedInputEditorDefinitions, registerFixedInputEditors} from './fixed-input-editors.js';
 import {sourceEditorDefinitions} from './editor-schema.js';
 import {registerSourceEditors} from './source-editor.js';
 import definitions from './block-definitions.json' with {type: 'json'};
@@ -58,6 +58,22 @@ import {
   type IterationEntry,
   type JsonValue
 } from './core.js';
+import {
+  FAILURE_ARGUMENT,
+  FAILURE_MENU,
+  FAILURE_MODES,
+  HIDE_DEFAULT_EXTENSION,
+  SOURCE_EDITOR_OPCODES,
+  addMissingFailureModes,
+  canFail,
+  describeFailure,
+  failureJapanese,
+  failureModeOf,
+  failureModeText,
+  registerHideDefault,
+  type BlocklyLike
+} from './failure-mode.js';
+import {createFailureNotice, type FailureNotice} from './failure-notice.js';
 import {
   STRUCTURED_DATA_NAMESPACE,
   type ObservationCandidate,
@@ -122,7 +138,8 @@ const japanese: Record<string, string> = {
   deleteSchema: 'Schema [SCHEMA_ID] 版 [VERSION] を削除する',
   parseJsonWithSchema: 'JSON [TEXT] を Schema [SCHEMA_ID] 版 [VERSION] で検証して [NAME] として読み込む',
   parseYamlWithSchema: 'YAML [TEXT] を Schema [SCHEMA_ID] 版 [VERSION] で検証して [NAME] として読み込む',
-  schemaOf: '[NAME] の Schema'
+  schemaOf: '[NAME] の Schema',
+  lastError: '直前の構造化データのエラー'
 };
 
 interface NamedPathArguments {
@@ -143,6 +160,10 @@ interface ActiveIteration extends IterationEntry {
 const blockDefinitions = definitions.blocks as readonly BlockDefinition[];
 const menuDefinitions = definitions.menus as Readonly<Record<string, MenuDefinition>>;
 
+const FAILURE_OPCODES: ReadonlySet<string> = new Set(
+  blockDefinitions.filter(({opcode}) => canFail(opcode)).map(({opcode}) => `${extensionConfig.id}_${opcode}`)
+);
+
 /** Blocks that only appear while the startup-fixed schema flag is on. */
 const SCHEMA_OPCODES: ReadonlySet<string> = new Set([
   'defineSchema',
@@ -159,7 +180,15 @@ const SCHEMA_OPCODES: ReadonlySet<string> = new Set([
 /** Blocks that only appear while the startup-fixed document tree flag is on. */
 const DOCUMENT_TREE_OPCODES: ReadonlySet<string> = new Set(['copyDocumentTree']);
 
+/** Blocks run through a method of this name, so the opcode's own method keeps throwing for API callers. */
+const blockMethod = (opcode: string): string => `runBlock_${opcode}`;
+
 export class StructuredDataExtension implements TurboWarpExtension {
+  private lastFailure = '';
+  /** Set once the editor's Blockly is there; a player has none and shows no warnings. */
+  private notice?: FailureNotice;
+  private hidesDefaultFailureMode = false;
+  private readonly failureModesChecked = new WeakSet<object>();
   private readonly enabled: boolean;
   private disposed = false;
   private readonly releaseRuntimeListeners: () => void;
@@ -210,21 +239,34 @@ export class StructuredDataExtension implements TurboWarpExtension {
     // TurboWarp generates IDs for string messages by prefixing the default text with "_".
     if (enabled) this.scratch.translate?.setup?.({
       ja: Object.fromEntries(blockDefinitions.flatMap(({opcode, text}) =>
-        japanese[opcode] ? [['_'+text, japanese[opcode]]] : []))
+        japanese[opcode] ? [['_'+text, japanese[opcode]]] : [])
+        .concat(Object.entries(failureJapanese).map(([text, translated]) => ['_'+text, translated])))
     });
     if (enabled) this.observations.install(this);
+    for (const block of blockDefinitions) this.installBlock(block);
     this.unregisterSourceEditors = registerSourceEditors(this.scratch, enabled ? sourceEditorDefinitions : []);
     const runtime = this.scratch.vm?.runtime;
     const onDispose = () => this.clearRuntimeState();
     const onStop = () => this.clearRuntimeState();
+    const onStart = () => this.clearFailures();
+    const onLoad = () => {
+      onStop();
+      if (!enabled) return;
+      this.clearFailures();
+      this.addMissingFailureModes();
+    };
+    const onChange = () => this.addMissingFailureModes();
     this.releaseRuntimeListeners = () => {
       runtime?.off?.('RUNTIME_DISPOSED', onDispose);
       runtime?.off?.('PROJECT_STOP_ALL', onStop);
-      runtime?.off?.('PROJECT_LOADED', onStop);
+      runtime?.off?.('PROJECT_LOADED', onLoad);
+      runtime?.off?.('PROJECT_START', onStart);
+      runtime?.off?.('PROJECT_CHANGED', onChange);
     };
     let unregisterFixed = () => {};
     try {
-      unregisterFixed = registerFixedInputEditors(this.scratch, enabled ? fixedInputEditorDefinitions : []);
+      unregisterFixed = registerFixedInputEditors(this.scratch,
+        enabled ? createFixedInputEditorDefinitions(text => this.scratch.translate?.(text) ?? text) : []);
       this.unregisterFixedInputEditors = unregisterFixed;
       if (namedDataEnabled) {
         this.namedDataProvider = new StructuredDataNamedDataProvider({
@@ -244,7 +286,11 @@ export class StructuredDataExtension implements TurboWarpExtension {
         }
       }
       runtime?.on?.('RUNTIME_DISPOSED', onDispose);
-      runtime?.on?.('PROJECT_LOADED', onStop);
+      runtime?.on?.('PROJECT_LOADED', onLoad);
+      if (enabled) {
+        runtime?.on?.('PROJECT_START', onStart);
+        runtime?.on?.('PROJECT_CHANGED', onChange);
+      }
       runtime?.on?.('PROJECT_STOP_ALL', onStop);
     } catch (error) {
       this.releaseRuntimeListeners();
@@ -253,6 +299,76 @@ export class StructuredDataExtension implements TurboWarpExtension {
       this.unbindNamedDataRegistryLifecycle?.();
       void this.namedDataRegistration?.unregister().catch(() => {});
       throw error;
+    }
+    if (enabled) {
+      this.addMissingFailureModes();
+      this.connectEditor();
+    }
+  }
+
+  /** Runs once the editor has its Blockly. Nothing here is needed to run a project. */
+  private connectEditor(): void {
+    this.scratch.gui?.getBlockly?.().then(blockly => {
+      if (this.disposed) return;
+      if (typeof document !== 'undefined') {
+        this.notice = createFailureNotice(document, {
+          title: this.scratch.translate('Structured Data: a block failed'),
+          close: this.scratch.translate('Close')
+        });
+      }
+      // Without the forms, the setting on the block is the only place to choose it.
+      const editors = this.scratch.gui?.blockEditors;
+      if (editors?.apiVersion !== 1 || typeof editors.registerFixedInputEditor !== 'function') return;
+      this.hidesDefaultFailureMode = registerHideDefault(blockly as BlocklyLike);
+      if (!this.hidesDefaultFailureMode) return;
+      // Rejected when the extension is not registered yet; getInfo() then runs after this anyway.
+      this.scratch.vm?.extensionManager?.refreshBlocks?.(extensionConfig.id)?.catch(() => undefined);
+    }).catch(() => undefined);
+  }
+
+  private addMissingFailureModes(): void {
+    addMissingFailureModes(this.scratch.vm?.runtime?.targets ?? [], FAILURE_OPCODES, this.failureModesChecked);
+  }
+
+  private clearFailures(): void {
+    this.lastFailure = '';
+    this.notice?.clear();
+  }
+
+  private installBlock({opcode, blockType}: BlockDefinition): void {
+    const methods = this as unknown as Record<string, (args: Record<string, unknown>, util: ScratchBlockUtility) => unknown>;
+    methods[blockMethod(opcode)] = (args, util) => {
+      if (!canFail(opcode)) return methods[opcode]!(args, util);
+      // A stage monitor reads its block all the time; it neither reports nor clears failures.
+      const monitored = (util.thread as {updateMonitor?: boolean}).updateMonitor === true;
+      // Coming back to a loop after its body must keep a failure from the body.
+      const resumed = opcode === 'forEachAtPath' && Boolean(util.stackFrame[LOOP_STATE]);
+      try {
+        const result = methods[opcode]!(args, util);
+        if (!monitored && !resumed) this.lastFailure = '';
+        return result;
+      } catch (error) {
+        if (!monitored) this.reportFailure(error, args, util);
+        return blockType === 'BOOLEAN' ? false : blockType === 'REPORTER' ? '' : undefined;
+      }
+    };
+  }
+
+  private reportFailure(error: unknown, args: Record<string, unknown>, util: ScratchBlockUtility): void {
+    const failure = describeFailure(error, args);
+    this.lastFailure = failure.text;
+    const runtime = this.scratch.vm?.runtime;
+    // Read before stopping, which empties the thread's stack.
+    const blockId = runningBlockId(util.thread);
+    if (failureModeOf(args[FAILURE_ARGUMENT]) === 'stop') runtime?.sequencer?.retireThread(util.thread);
+    if (!this.notice) return;
+    const sprite = (util.target as {getName?(): string}).getName?.();
+    const isNew = this.notice.show(`${blockId ?? ''}/${failure.code}`, sprite ? `${sprite}: ${failure.text}` : failure.text);
+    if (!blockId || !(isNew || (util.thread as {stackClick?: boolean}).stackClick)) return;
+    try {
+      runtime?.visualReport?.(util.target, blockId, failure.text);
+    } catch {
+      // The block may be gone from the workspace. A warning must not break the running script.
     }
   }
 
@@ -287,6 +403,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
     this.releaseRuntimeListeners();
     this.unregisterFixedInputEditors();
     this.unregisterSourceEditors();
+    this.clearFailures();
     await this.namedDataRegistration?.unregister();
     this.unbindNamedDataRegistryLifecycle?.();
   }
@@ -302,19 +419,26 @@ export class StructuredDataExtension implements TurboWarpExtension {
     const menuIds = new Set(
       visible.flatMap((block) => Object.values(block.arguments).flatMap((argument) => argument.menu ?? []))
     );
+    const failureMenu = {
+      acceptReporters: false,
+      items: FAILURE_MODES.map(value => ({text: this.scratch.translate(failureModeText[value]), value}))
+    };
     return {
       id: extensionConfig.id,
       name: this.scratch.translate(definitions.extensionName),
       docsURI: extensionConfig.docsURI,
       blockIconURI: extensionConfig.blockIconURI,
       blocks: visible.map((block) => this.toScratchBlock(block)),
-      menus: Object.fromEntries(
-        [...menuIds].map((id) => {
-          const menu = menuDefinitions[id];
-          if (!menu) throw new Error(`Unknown menu: ${id}`);
-          return [id, {acceptReporters: menu.acceptReporters, items: [...menu.items]}];
-        })
-      )
+      menus: {
+        ...Object.fromEntries(
+          [...menuIds].map((id) => {
+            const menu = menuDefinitions[id];
+            if (!menu) throw new Error(`Unknown menu: ${id}`);
+            return [id, {acceptReporters: menu.acceptReporters, items: [...menu.items]}];
+          })
+        ),
+        ...(visible.length === 0 ? {} : {[FAILURE_MENU]: failureMenu})
+      }
     };
   }
 
@@ -619,6 +743,10 @@ export class StructuredDataExtension implements TurboWarpExtension {
     );
   }
 
+  public lastError(): string {
+    return this.lastFailure;
+  }
+
   /** Parses a document and binds it only when the whole value matches the referenced Schema. */
   private storeWithSchema(
     args: {TEXT: unknown; NAME: unknown; SCHEMA_ID: unknown; VERSION: unknown},
@@ -802,10 +930,14 @@ export class StructuredDataExtension implements TurboWarpExtension {
   }
 
   private toScratchBlock(block: BlockDefinition): Record<string, unknown> {
+    const failing = canFail(block.opcode);
     return {
       opcode: block.opcode,
+      func: blockMethod(block.opcode),
       blockType: this.scratch.BlockType[block.blockType],
-      text: this.scratch.translate(block.text),
+      text: this.scratch.translate(block.text) + (failing ? ` [${FAILURE_ARGUMENT}]` : ''),
+      ...(failing && this.hidesDefaultFailureMode && !SOURCE_EDITOR_OPCODES.has(block.opcode)
+        ? {extensions: [HIDE_DEFAULT_EXTENSION]} : {}),
       arguments: Object.fromEntries(
         Object.entries(block.arguments).map(([name, argument]) => [
           name,
@@ -814,7 +946,9 @@ export class StructuredDataExtension implements TurboWarpExtension {
             defaultValue: argument.defaultValue,
             ...(argument.menu === undefined ? {} : {menu: argument.menu})
           }
-        ])
+        ] as [string, unknown]).concat(failing ? [[FAILURE_ARGUMENT, {
+          type: this.scratch.ArgumentType.STRING, defaultValue: 'continue', menu: FAILURE_MENU
+        }]] : [])
       )
     };
   }
