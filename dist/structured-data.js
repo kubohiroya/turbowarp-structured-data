@@ -9538,6 +9538,11 @@ var StructuredDataNamedDataProvider = class {
 	}
 };
 /** The Japanese label of every block, by opcode. The argument names are the ones saved in projects. */
+/**
+* The Japanese labels, by opcode. They are chosen here rather than registered with
+* `Scratch.translate.setup`, which replaces every registered message: extensions bundled into one
+* share that function, and would erase each other's labels.
+*/
 var japanese = {
 	parseJson: "JSON [TEXT] を [NAME] として読み込む",
 	parseYaml: "YAML [TEXT] を [NAME] として読み込む",
@@ -9574,6 +9579,10 @@ var japanese = {
 	parseYamlWithSchema: "YAML [TEXT] を Schema [SCHEMA_ID] 版 [VERSION] で検証して [NAME] として読み込む",
 	schemaOf: "[NAME] の Schema"
 };
+/** Whether the editor shows Japanese. Read on every call, because the language can change. */
+function isJapanese(translate) {
+	return /^ja(?:-|$)/iu.test(translate.language ?? "");
+}
 var blockDefinitions = block_definitions_default.blocks;
 var menuDefinitions = block_definitions_default.menus;
 /** Blocks that only appear while the startup-fixed schema flag is on. */
@@ -9632,7 +9641,6 @@ var StructuredDataExtension = class {
 		this.observationEpoch = 0;
 		this.nextRevision = 1;
 		this.enabled = enabled;
-		if (enabled) this.scratch.translate?.setup?.({ ja: Object.fromEntries(blockDefinitions.flatMap(({ opcode, text }) => japanese[opcode] ? [["_" + text, japanese[opcode]]] : [])) });
 		if (enabled) this.observations.install(this);
 		this.unregisterSourceEditors = registerSourceEditors(this.scratch, enabled ? sourceEditorDefinitions : []);
 		const runtime = this.scratch.vm?.runtime;
@@ -10048,7 +10056,7 @@ var StructuredDataExtension = class {
 		return {
 			opcode: block.opcode,
 			blockType: this.scratch.BlockType[block.blockType],
-			text: this.scratch.translate(block.text),
+			text: (isJapanese(this.scratch.translate) ? japanese[block.opcode] : void 0) ?? this.scratch.translate(block.text),
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => [name, {
 				type: this.scratch.ArgumentType[argument.type],
 				defaultValue: argument.defaultValue,
