@@ -25,9 +25,10 @@ function fakeDocument() {
     return self;
   };
   const body = element();
-  const notice = () => (body.children as Record<string, unknown>[])[0];
+  const stack = () => (body.children as Record<string, unknown>[])[0];
+  const notice = () => (stack()?.children as Record<string, unknown>[] | undefined)?.[0];
   return {
-    page: {createElement: element, createElementNS: element, body},
+    page: {createElement: element, createElementNS: element, getElementById: () => stack() ?? null, body},
     lines: () => ((notice()?.children as Record<string, unknown>[] | undefined)?.[1]?.children as {textContent: string}[] ?? [])
       .map(({textContent}) => textContent),
     closeButton: () => (notice()!.children as Record<string, unknown>[])[2]!

@@ -6,6 +6,19 @@ export interface FailureNotice {
 }
 
 const MAX_LINES = 5;
+const STACK = 'turbowarp-plus-failure-notices';
+
+/** Extensions share this element by its ID, so that notices shown together do not cover each other. */
+function noticeStack(document: Document): HTMLElement {
+  const existing = document.getElementById(STACK);
+  if (existing) return existing;
+  const stack = document.createElement('div');
+  stack.id = STACK;
+  stack.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10000;' +
+    'display:flex;flex-direction:column;gap:8px;pointer-events:none';
+  document.body.append(stack);
+  return stack;
+}
 
 /**
  * A small notice over the editor. It holds plain text only, never takes the focus, and lets clicks
@@ -26,7 +39,7 @@ export function createFailureNotice(
     root = document.createElement('div');
     root.setAttribute('role', 'status');
     root.dataset.structuredDataFailures = '';
-    root.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10000;box-sizing:border-box;' +
+    root.style.cssText = 'position:relative;pointer-events:auto;box-sizing:border-box;' +
       'max-width:min(480px,calc(100vw - 32px));padding:10px 40px 10px 14px;border-radius:8px;' +
       'border:1px solid #d9822b;background:#fff8ee;color:#3d2a12;font:13px/1.5 sans-serif;' +
       'box-shadow:0 2px 10px rgba(0,0,0,.25);overflow-wrap:anywhere';
@@ -52,7 +65,7 @@ export function createFailureNotice(
     close.append(icon);
     close.addEventListener('click', hide);
     root.append(title, list, close);
-    document.body.append(root);
+    noticeStack(document).append(root);
     return list;
   };
 
