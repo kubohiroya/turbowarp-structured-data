@@ -1859,7 +1859,7 @@ var failureModeText = {
 	continue: "if it fails, continue",
 	stop: "if it fails, stop this script"
 };
-/** Merged into the extension's Japanese messages, by English text. */
+/** Japanese by English text. Chosen by the extension, which registers no shared messages. */
 var failureJapanese = {
 	[failureModeText.continue]: "失敗しても続行する",
 	[failureModeText.stop]: "失敗したら止める",
@@ -2501,6 +2501,11 @@ var StructuredDataNamedDataProvider = class {
 	}
 };
 /** The Japanese label of every block, by opcode. The argument names are the ones saved in projects. */
+/**
+* The Japanese labels, by opcode. They are chosen here rather than registered with
+* `Scratch.translate.setup`, which replaces every registered message: extensions bundled into one
+* share that function, and would erase each other's labels.
+*/
 var japanese = {
 	parseJson: "JSON [TEXT] を [NAME] として読み込む",
 	parseYaml: "YAML [TEXT] を [NAME] として読み込む",
@@ -2538,6 +2543,10 @@ var japanese = {
 	schemaOf: "[NAME] の Schema",
 	lastError: "直前の構造化データのエラー"
 };
+/** Whether the editor shows Japanese. Read on every call, because the language can change. */
+function isJapanese(translate) {
+	return /^ja(?:-|$)/iu.test(translate.language ?? "");
+}
 var blockDefinitions = block_definitions_default.blocks;
 var menuDefinitions = block_definitions_default.menus;
 var FAILURE_OPCODES = new Set(blockDefinitions.filter(({ opcode }) => canFail(opcode)).map(({ opcode }) => `${extensionConfig.id}_${opcode}`));
@@ -2602,7 +2611,6 @@ var StructuredDataExtension = class {
 		this.observationEpoch = 0;
 		this.nextRevision = 1;
 		this.enabled = enabled;
-		if (enabled) this.scratch.translate?.setup?.({ ja: Object.fromEntries(blockDefinitions.flatMap(({ opcode, text }) => japanese[opcode] ? [["_" + text, japanese[opcode]]] : []).concat(Object.entries(failureJapanese).map(([text, translated]) => ["_" + text, translated]))) });
 		if (enabled) this.observations.install(this);
 		for (const block of blockDefinitions) this.installBlock(block);
 		this.unregisterSourceEditors = registerSourceEditors(this.scratch, enabled ? sourceEditorDefinitions : []);
@@ -2626,7 +2634,7 @@ var StructuredDataExtension = class {
 		};
 		let unregisterFixed = () => {};
 		try {
-			unregisterFixed = registerFixedInputEditors(this.scratch, enabled ? createFixedInputEditorDefinitions((text) => this.scratch.translate?.(text) ?? text) : []);
+			unregisterFixed = registerFixedInputEditors(this.scratch, enabled ? createFixedInputEditorDefinitions((text) => this.failureText(text)) : []);
 			this.unregisterFixedInputEditors = unregisterFixed;
 			if (namedDataEnabled) {
 				this.namedDataProvider = new StructuredDataNamedDataProvider({
@@ -2664,8 +2672,8 @@ var StructuredDataExtension = class {
 		this.scratch.gui?.getBlockly?.().then((blockly) => {
 			if (this.disposed) return;
 			if (typeof document !== "undefined") this.notice = createFailureNotice(document, {
-				title: this.scratch.translate("Structured Data: a block failed"),
-				close: this.scratch.translate("Close")
+				title: this.failureText("Structured Data: a block failed"),
+				close: this.failureText("Close")
 			});
 			const editors = this.scratch.gui?.blockEditors;
 			if (editors?.apiVersion !== 1 || typeof editors.registerFixedInputEditor !== "function") return;
@@ -2673,6 +2681,11 @@ var StructuredDataExtension = class {
 			if (!this.hidesDefaultFailureMode) return;
 			this.scratch.vm?.extensionManager?.refreshBlocks?.(extensionConfig.id)?.catch(() => void 0);
 		}).catch(() => void 0);
+	}
+	failureText(text) {
+		const { translate } = this.scratch;
+		if (!translate) return text;
+		return (isJapanese(translate) ? failureJapanese[text] : void 0) ?? translate(text);
 	}
 	addMissingFailureModes() {
 		addMissingFailureModes(this.scratch.vm?.runtime?.targets ?? [], FAILURE_OPCODES, this.failureModesChecked);
@@ -2750,7 +2763,7 @@ var StructuredDataExtension = class {
 		const failureMenu = {
 			acceptReporters: false,
 			items: FAILURE_MODES.map((value) => ({
-				text: this.scratch.translate(failureModeText[value]),
+				text: this.failureText(failureModeText[value]),
 				value
 			}))
 		};
@@ -3105,7 +3118,7 @@ var StructuredDataExtension = class {
 			opcode: block.opcode,
 			func: blockMethod(block.opcode),
 			blockType: this.scratch.BlockType[block.blockType],
-			text: this.scratch.translate(block.text) + (failing ? ` [${FAILURE_ARGUMENT}]` : ""),
+			text: ((isJapanese(this.scratch.translate) ? japanese[block.opcode] : void 0) ?? this.scratch.translate(block.text)) + (failing ? ` [${FAILURE_ARGUMENT}]` : ""),
 			...failing && this.hidesDefaultFailureMode && !SOURCE_EDITOR_OPCODES.has(block.opcode) ? { extensions: [HIDE_DEFAULT_EXTENSION] } : {},
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => [name, {
 				type: this.scratch.ArgumentType[argument.type],

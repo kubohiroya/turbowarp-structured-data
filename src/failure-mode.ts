@@ -11,7 +11,7 @@ export const failureModeText: Readonly<Record<FailureMode, string>> = {
   continue: 'if it fails, continue',
   stop: 'if it fails, stop this script'
 };
-/** Merged into the extension's Japanese messages, by English text. */
+/** Japanese by English text. Chosen by the extension, which registers no shared messages. */
 export const failureJapanese: Readonly<Record<string, string>> = {
   [failureModeText.continue]: '失敗しても続行する',
   [failureModeText.stop]: '失敗したら止める',

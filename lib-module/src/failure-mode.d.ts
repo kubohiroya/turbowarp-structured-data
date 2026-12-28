@@ -4,7 +4,7 @@ export declare const FAILURE_MENU = "failureMode";
 export declare const FAILURE_MODES: readonly ["continue", "stop"];
 export type FailureMode = (typeof FAILURE_MODES)[number];
 export declare const failureModeText: Readonly<Record<FailureMode, string>>;
-/** Merged into the extension's Japanese messages, by English text. */
+/** Japanese by English text. Chosen by the extension, which registers no shared messages. */
 export declare const failureJapanese: Readonly<Record<string, string>>;
 /** `last structured data error` reports failures and cannot fail itself. */
 export declare const canFail: (opcode: string) => boolean;

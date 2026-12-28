@@ -104,6 +104,11 @@ interface BlockDefinition {
 }
 
 /** The Japanese label of every block, by opcode. The argument names are the ones saved in projects. */
+/**
+ * The Japanese labels, by opcode. They are chosen here rather than registered with
+ * `Scratch.translate.setup`, which replaces every registered message: extensions bundled into one
+ * share that function, and would erase each other's labels.
+ */
 const japanese: Record<string, string> = {
   parseJson: 'JSON [TEXT] を [NAME] として読み込む',
   parseYaml: 'YAML [TEXT] を [NAME] として読み込む',
@@ -141,6 +146,11 @@ const japanese: Record<string, string> = {
   schemaOf: '[NAME] の Schema',
   lastError: '直前の構造化データのエラー'
 };
+
+/** Whether the editor shows Japanese. Read on every call, because the language can change. */
+function isJapanese(translate: {readonly language?: string}): boolean {
+  return /^ja(?:-|$)/iu.test(translate.language ?? '');
+}
 
 interface NamedPathArguments {
   NAME: unknown;
@@ -236,12 +246,6 @@ export class StructuredDataExtension implements TurboWarpExtension {
     private readonly documentTreeEnabled = isStructuredDocumentTreeEnabled()
   ) {
     this.enabled = enabled;
-    // TurboWarp generates IDs for string messages by prefixing the default text with "_".
-    if (enabled) this.scratch.translate?.setup?.({
-      ja: Object.fromEntries(blockDefinitions.flatMap(({opcode, text}) =>
-        japanese[opcode] ? [['_'+text, japanese[opcode]]] : [])
-        .concat(Object.entries(failureJapanese).map(([text, translated]) => ['_'+text, translated])))
-    });
     if (enabled) this.observations.install(this);
     for (const block of blockDefinitions) this.installBlock(block);
     this.unregisterSourceEditors = registerSourceEditors(this.scratch, enabled ? sourceEditorDefinitions : []);
@@ -266,7 +270,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
     let unregisterFixed = () => {};
     try {
       unregisterFixed = registerFixedInputEditors(this.scratch,
-        enabled ? createFixedInputEditorDefinitions(text => this.scratch.translate?.(text) ?? text) : []);
+        enabled ? createFixedInputEditorDefinitions(text => this.failureText(text)) : []);
       this.unregisterFixedInputEditors = unregisterFixed;
       if (namedDataEnabled) {
         this.namedDataProvider = new StructuredDataNamedDataProvider({
@@ -312,8 +316,8 @@ export class StructuredDataExtension implements TurboWarpExtension {
       if (this.disposed) return;
       if (typeof document !== 'undefined') {
         this.notice = createFailureNotice(document, {
-          title: this.scratch.translate('Structured Data: a block failed'),
-          close: this.scratch.translate('Close')
+          title: this.failureText('Structured Data: a block failed'),
+          close: this.failureText('Close')
         });
       }
       // Without the forms, the setting on the block is the only place to choose it.
@@ -324,6 +328,12 @@ export class StructuredDataExtension implements TurboWarpExtension {
       // Rejected when the extension is not registered yet; getInfo() then runs after this anyway.
       this.scratch.vm?.extensionManager?.refreshBlocks?.(extensionConfig.id)?.catch(() => undefined);
     }).catch(() => undefined);
+  }
+
+  private failureText(text: string): string {
+    const {translate} = this.scratch;
+    if (!translate) return text;
+    return (isJapanese(translate) ? failureJapanese[text] : undefined) ?? translate(text);
   }
 
   private addMissingFailureModes(): void {
@@ -421,7 +431,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
     );
     const failureMenu = {
       acceptReporters: false,
-      items: FAILURE_MODES.map(value => ({text: this.scratch.translate(failureModeText[value]), value}))
+      items: FAILURE_MODES.map(value => ({text: this.failureText(failureModeText[value]), value}))
     };
     return {
       id: extensionConfig.id,
@@ -935,7 +945,8 @@ export class StructuredDataExtension implements TurboWarpExtension {
       opcode: block.opcode,
       func: blockMethod(block.opcode),
       blockType: this.scratch.BlockType[block.blockType],
-      text: this.scratch.translate(block.text) + (failing ? ` [${FAILURE_ARGUMENT}]` : ''),
+      text: ((isJapanese(this.scratch.translate) ? japanese[block.opcode] : undefined) ?? this.scratch.translate(block.text))
+        + (failing ? ` [${FAILURE_ARGUMENT}]` : ''),
       ...(failing && this.hidesDefaultFailureMode && !SOURCE_EDITOR_OPCODES.has(block.opcode)
         ? {extensions: [HIDE_DEFAULT_EXTENSION]} : {}),
       arguments: Object.fromEntries(

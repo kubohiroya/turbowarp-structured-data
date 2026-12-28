@@ -297,11 +297,9 @@ describe('StructuredDataExtension', () => {
   });
 });
 
-it('registers translations with the host, keeps argument IDs and documents all visible opcodes', async () => {
-  const translations: Record<string, Record<string, string>> = {};
-  const translate = Object.assign((text: string) => translations.ja?.['_' + text] ?? text, {
-    setup: (messages: typeof translations) => Object.assign(translations, messages)
-  });
+it('labels every block in Japanese without the shared messages, keeps argument IDs and documents all visible opcodes', async () => {
+  const setup = vi.fn();
+  const translate = Object.assign((text: string) => text, {language: 'ja', setup});
   const host = {...Scratch, translate: translate as unknown as typeof Scratch.translate};
   const extension = new StructuredDataExtension(host, true, false, true, false, true);
   const info = extension.getInfo() as {
@@ -313,6 +311,13 @@ it('registers translations with the host, keeps argument IDs and documents all v
   const page = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
   const japaneseReadme = await readFile(new URL('../README.ja.md', import.meta.url), 'utf8');
   expect(info.blocks).toHaveLength(35);
+  // Bundled extensions share the registered messages, so this one must leave them alone.
+  expect(setup).not.toHaveBeenCalled();
+  expect(extension.getInfo().menus).toMatchObject({failureMode: {items: [
+    {text: '失敗しても続行する', value: 'continue'}, {text: '失敗したら止める', value: 'stop'}]}});
+  // The label follows the language, and English is unchanged.
+  translate.language = 'en';
+  expect((extension.getInfo() as typeof info).blocks.map(({text}) => text)).toContain('parse JSON [TEXT] as [NAME] [ON_ERROR]');
   for (const block of info.blocks) {
     expect(page.split('id="block-' + block.opcode + '"')).toHaveLength(2);
     expect(page).toContain('href="#block-' + block.opcode + '"');

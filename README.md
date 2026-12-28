@@ -83,7 +83,7 @@ schema id and version, failing path and expectation, so callers never parse the 
 ## Installation
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-structured-data@0.16.1
+pnpm add --save-exact @kubohiroya/turbowarp-structured-data@0.16.2
 ```
 
 ## Quick start
@@ -150,7 +150,7 @@ Every block that can fail has its own setting for what happens then.
 - The editor also shows a bubble at the failed block and a notice at the bottom, once per block and error until the next green flag. A page that only plays the project shows neither.
 - A reporter shown as a stage monitor changes neither `last structured data error` nor the notice when it fails.
 
-**Changed from earlier versions**: up to 0.16.1 a failure threw an exception, and how the script stopped depended on the compiler. Blocks in saved projects have no setting and therefore continue. Choose "if it fails, stop this script" where a project relied on stopping. A server compiler does not read the setting and still fails the request.
+**Changed from earlier versions**: up to 0.16.2 a failure threw an exception, and how the script stopped depended on the compiler. Blocks in saved projects have no setting and therefore continue. Choose "if it fails, stop this script" where a project relied on stopping. A server compiler does not read the setting and still fails the request.
 
 ## Reading values as text
 

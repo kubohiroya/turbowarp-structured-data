@@ -44,6 +44,7 @@ export declare class StructuredDataExtension implements TurboWarpExtension {
     constructor(scratch: ScratchApi, enabled?: boolean, namedDataEnabled?: boolean, schemaEnabled?: boolean, documentSourceEnabled?: boolean, documentTreeEnabled?: boolean);
     /** Runs once the editor has its Blockly. Nothing here is needed to run a project. */
     private connectEditor;
+    private failureText;
     private addMissingFailureModes;
     private clearFailures;
     private installBlock;
