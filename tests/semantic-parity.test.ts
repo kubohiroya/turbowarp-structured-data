@@ -156,6 +156,47 @@ describe('browser/server schema parity fixture', () => {
     );
   });
 
+  it('checks the form of x-function when a schema is defined, but not the function it names', () => {
+    const extension = new StructuredDataExtension(Scratch, true, false, true);
+    const util = {target: {}, thread: {}, stackFrame: {}, startBranch: vi.fn()};
+    const define = (id: string, signature: JsonValue) =>
+      extension.defineSchema(
+        {
+          SCHEMA_ID: id,
+          VERSION: '1.0.0',
+          TEXT: stringifyJson({
+            type: 'object',
+            properties: {
+              callback: {
+                type: 'object',
+                properties: {$function: {type: 'string'}},
+                required: ['$function'],
+                'x-function': signature
+              }
+            }
+          })
+        },
+        util
+      );
+
+    for (const broken of ['text', {args: {type: 'number'}}, {args: [{type: 'unknown'}]}, {returns: 1}]) {
+      expect(() => define('broken', broken), stringifyJson(broken)).toThrowError(
+        expect.objectContaining({code: 'INVALID_SCHEMA'})
+      );
+    }
+
+    define('callback', {args: [{type: 'number'}], returns: {type: 'number'}});
+    const parse = (callback: JsonValue) =>
+      extension.parseJsonWithSchema(
+        {TEXT: stringifyJson({callback}), NAME: 'value', SCHEMA_ID: 'callback', VERSION: '1.0.0'},
+        util
+      );
+    expect(() => parse({$function: 'not defined anywhere'})).not.toThrow();
+    expect(() => parse({})).toThrowError(
+      expect.objectContaining({code: 'SCHEMA_VALIDATION_FAILED'})
+    );
+  });
+
   it('accepts and rejects every subset case identically through JSON and YAML', () => {
     for (const testCase of schemaFixture.cases) {
       const extension = new StructuredDataExtension(Scratch, true, false, true);

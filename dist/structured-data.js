@@ -7170,16 +7170,20 @@ function editArray(root, path, edit) {
 * Supported keywords: type, properties, required, additionalProperties (boolean), items, enum,
 * const, minimum, maximum, minLength, maxLength, minItems, maxItems. Other keywords, such as
 * description and title, are ignored.
+*
+* `x-function` marks a value that must be a function. Only its form is checked here; whether a given function
+* fits needs the functions of the project, see `function-reference.ts`.
 */
+var FUNCTION_TYPE_KEYWORD = "x-function";
 function validateAgainstSchema(value, schema, path = "$") {
-	const rule = asRecord(schema);
+	const rule = asRecord$2(schema);
 	if (!rule) throw new Error(`${path} must be a JSON Schema object`);
 	assertSchemaNode(rule, path);
 	return validateValue(value, rule, path);
 }
 /** Reject malformed schemas before a function definition or call can use them. */
 function validateSchemaDefinition(schema, label = "schema") {
-	const rule = asRecord(schema);
+	const rule = asRecord$2(schema);
 	if (!rule) throw new Error(`${label} must be a JSON object`);
 	assertSchemaNode(rule, label);
 }
@@ -7205,9 +7209,9 @@ function validateValue(value, rule, path) {
 		if (typeof rule.maxItems === "number" && value.length > rule.maxItems) errors.push(`${path} must have at most ${rule.maxItems} items`);
 		if (rule.items !== void 0) value.forEach((item, index) => errors.push(...validateValue(item, rule.items, `${path}[${index}]`)));
 	}
-	const object = asRecord(value);
+	const object = asRecord$2(value);
 	if (object) {
-		const properties = asRecord(rule.properties) ?? {};
+		const properties = asRecord$2(rule.properties) ?? {};
 		if (Array.isArray(rule.required)) {
 			for (const name of rule.required) if (typeof name === "string" && !Object.hasOwn(object, name)) errors.push(`${path}.${name} is required`);
 		}
@@ -7231,10 +7235,10 @@ function assertSchemaNode(rule, path) {
 		if (types.length === 0 || types.some((type) => typeof type !== "string" || !validTypes.has(type))) throw new Error(`${path}.type must be a supported JSON Schema type or non-empty type array`);
 	}
 	if (rule.properties !== void 0) {
-		const properties = asRecord(rule.properties);
+		const properties = asRecord$2(rule.properties);
 		if (!properties) throw new Error(`${path}.properties must be an object`);
 		for (const [name, child] of Object.entries(properties)) {
-			const childRule = asRecord(child);
+			const childRule = asRecord$2(child);
 			if (!childRule) throw new Error(`${path}.properties.${name} must be a JSON Schema object`);
 			assertSchemaNode(childRule, `${path}.properties.${name}`);
 		}
@@ -7242,9 +7246,18 @@ function assertSchemaNode(rule, path) {
 	if (rule.required !== void 0 && (!Array.isArray(rule.required) || rule.required.some((name) => typeof name !== "string"))) throw new Error(`${path}.required must be an array of strings`);
 	if (rule.additionalProperties !== void 0 && typeof rule.additionalProperties !== "boolean") throw new Error(`${path}.additionalProperties must be a boolean`);
 	if (rule.items !== void 0) {
-		const items = asRecord(rule.items);
+		const items = asRecord$2(rule.items);
 		if (!items) throw new Error(`${path}.items must be a JSON Schema object`);
 		assertSchemaNode(items, `${path}.items`);
+	}
+	const functionType = rule[FUNCTION_TYPE_KEYWORD];
+	if (functionType !== void 0) {
+		const label = `${path}.${FUNCTION_TYPE_KEYWORD}`;
+		const signature = asRecord$2(functionType);
+		if (!signature) throw new Error(`${label} must be an object with args and returns`);
+		if (signature.args !== void 0 && !Array.isArray(signature.args)) throw new Error(`${label}.args must be an array of JSON Schema objects`);
+		const parts = [...(signature.args ?? []).map((part, index) => [`args[${index}]`, part]), ...signature.returns === void 0 ? [] : [["returns", signature.returns]]];
+		for (const [name, part] of parts) validateSchemaDefinition(part, `${label}.${name}`);
 	}
 	if (rule.enum !== void 0 && (!Array.isArray(rule.enum) || rule.enum.length === 0)) throw new Error(`${path}.enum must be a non-empty array`);
 	for (const keyword of ["minimum", "maximum"]) if (rule[keyword] !== void 0 && (typeof rule[keyword] !== "number" || !Number.isFinite(rule[keyword]))) throw new Error(`${path}.${keyword} must be a finite number`);
@@ -7263,7 +7276,7 @@ function assertSchemaNode(rule, path) {
 }
 function matchesType(value, type) {
 	switch (type) {
-		case "object": return asRecord(value) !== null;
+		case "object": return asRecord$2(value) !== null;
 		case "array": return Array.isArray(value);
 		case "string": return typeof value === "string";
 		case "number": return typeof value === "number" && Number.isFinite(value);
@@ -7276,7 +7289,7 @@ function matchesType(value, type) {
 function deepEqual(left, right) {
 	return JSON.stringify(left) === JSON.stringify(right);
 }
-function asRecord(value) {
+function asRecord$2(value) {
 	return typeof value === "object" && value !== null && !Array.isArray(value) ? value : null;
 }
 var SCHEMA_PROPERTY_TYPES = [
