@@ -12,8 +12,8 @@ importers:
         specifier: ^0.9.0 || ^0.10.1
         version: 0.10.2(@kubohiroya/turbowarp-named-data@0.10.0)(supports-color@7.2.0)
       '@kubohiroya/turbowarp-named-functions':
-        specifier: ^0.6.4
-        version: 0.6.4
+        specifier: ^0.19.0
+        version: 0.19.0
       '@kubohiroya/turbowarp-yaml-json':
         specifier: ^0.12.5 || ^0.13.0
         version: 0.13.0
@@ -317,8 +317,8 @@ packages:
     resolution: {integrity: sha512-rp2mBezJTp0kf85Zaz8LeB24eUKSdSyIjUxaf8UQ7YYerrGaZeTY7FXpdyubyih4CDQTwbXWrEFF3goys0pqtA==}
     engines: {node: ^22.18.0 || >=24}
 
-  '@kubohiroya/turbowarp-named-functions@0.6.4':
-    resolution: {integrity: sha512-0BD1H7vJvkyT0W7zk70ti17oYrrUPvTVFLsv1ex+BD9xrbhgyvg/8Aqxd0YskDA/vZRsNY79mrquSh3+CFExAQ==}
+  '@kubohiroya/turbowarp-named-functions@0.19.0':
+    resolution: {integrity: sha512-6e8n8OAXyxcG52gFPd+FUXBIZBBjFEJczIPv5ZnrrO66Wo7uYvHpUvNngpBmDKLXXIePb55v9pBEdAldMY56mA==}
     engines: {node: '>=24'}
 
   '@kubohiroya/turbowarp-yaml-json@0.13.0':
@@ -1558,7 +1558,7 @@ snapshots:
 
   '@kubohiroya/turbowarp-named-data@0.10.0': {}
 
-  '@kubohiroya/turbowarp-named-functions@0.6.4': {}
+  '@kubohiroya/turbowarp-named-functions@0.19.0': {}
 
   '@kubohiroya/turbowarp-yaml-json@0.13.0':
     dependencies:

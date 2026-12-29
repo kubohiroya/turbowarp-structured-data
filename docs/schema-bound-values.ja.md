@@ -28,6 +28,10 @@ OFFの状態でSchema blockが呼ばれた場合は`INVALID_SCHEMA`で明示的�
 `type`は`object`、`array`、`string`、`number`、`integer`、`boolean`、`null`とその配列を受ける。
 `title`や`description`などの未対応keywordは保存はされるが値を制約しない。`$ref`は初回範囲に含めない。
 
+Named Functionsが関数の引数を表すために使う`x-function`は、`args`と`returns`の形だけを登録時に確かめ、
+壊れていれば`INVALID_SCHEMA`で拒否する。値が指す関数が実在するか、引数の型が合うかは、projectの関数一覧が
+必要なのでここでは確かめない。これは名前付き関数の呼び出し時に検査される。
+
 Schema IDは`^[a-z][a-z0-9.-]{0,127}$`、versionは完全なSemVerでなければならない。
 これはnamed-dataの`schemaRef`契約と同じ制約である。構造の壊れたSchemaは登録前に`INVALID_SCHEMA`で拒否する。
 
