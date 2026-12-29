@@ -127,11 +127,11 @@ describe('fixed input owner contract', () => {
 });
 
 describe('integer bounds and raw numeric projection', () => {
-  it.each(['1', '1000', '1e3'])('accepts changed finite token %s with exact token bytes', async value => {
+  it.each(['1', '1000', '1e3', '1001', '50000'])('accepts changed finite token %s with exact token bytes', async value => {
     const f = fixture();f.edit(Number(value), value);
     expect(await f.session.save()).toEqual({status: 'saved', changed: true});expect(f.commits).toEqual([[{argument, value}]]);f.remove();
   });
-  it.each(['0', '1001', '1.5', '', ' ', 'NaN', 'Infinity', '1e9999', '+1', '001', '0x10', '.5', '1e'])('rejects changed token %s and preserves the buffer', async value => {
+  it.each(['0', '-1', '1.5', '1e16', '', ' ', 'NaN', 'Infinity', '1e9999', '+1', '001', '0x10', '.5', '1e'])('rejects changed token %s and preserves the buffer', async value => {
     const f = fixture();f.edit(0, value);
     expect((await f.session.save()).status).toBe('invalid');expect(f.commits).toEqual([]);
     expect((f.session.getDraft() as FixedInputDraft).inputs[argument]).toMatchObject({buffer: value});f.remove();
@@ -165,7 +165,7 @@ describe('real Structured Data flag metadata and integer parity', () => {
     expect(Object.keys(loop.arguments)).toEqual(['NAME', 'PATH', 'MAX', 'ON_ERROR']);expect(loop.arguments.MAX).toEqual({type: 'number', defaultValue: 100});
     await active.dispose();await inactive.dispose();
   });
-  it.each([1, 1000, 0, 1001, 1.5, NaN, Infinity, -Infinity])('matches pure existing iteration bounds for %s', maximum => {
+  it.each([1, 1000, 1001, Number.MAX_SAFE_INTEGER, 0, -1, 1e16, 1.5, NaN, Infinity, -Infinity])('matches pure existing iteration bounds for %s', maximum => {
     let accepted = true;try {iterationEntries([], [], maximum);} catch {accepted = false;}
     const binding = options.bindings[0]!;const f = fixture();
     expect(binding.validateCandidate(maximum, options.validationContext(), f.snapshot).length === 0).toBe(accepted);f.remove();

@@ -1908,8 +1908,7 @@ var block_definitions_default = {
 					"type": "NUMBER",
 					"defaultValue": 100,
 					"staticLiteral": true,
-					"minimum": 1,
-					"maximum": 1e3
+					"minimum": 1
 				}
 			},
 			"resultType": "void",
@@ -2310,7 +2309,7 @@ var block_editor_fixed_inputs_schema_default = {
 			"properties": { "MAX": {
 				"type": "integer",
 				"minimum": 1,
-				"maximum": 1e3
+				"maximum": 9007199254740991
 			} },
 			"required": ["MAX"],
 			"additionalProperties": true
@@ -2335,7 +2334,7 @@ var fixedInputSchemaBundle = {
 	identity: {
 		ownerId: "turbowarp-structured-data",
 		contractId: "forEachAtPath.MAX",
-		revision: "fixed-inputs-v1",
+		revision: "fixed-inputs-v2",
 		variantId: "default"
 	},
 	dialect: "2020-12",
@@ -2416,9 +2415,9 @@ var maximumBinding = {
 	},
 	validateCandidate(value) {
 		const parsed = parseFixedNumberInput(value);
-		return parsed.kind === "valid" && Number.isInteger(parsed.value) && parsed.value >= 1 && parsed.value <= 1e3 ? [] : [{
+		return parsed.kind === "valid" && Number.isSafeInteger(parsed.value) && parsed.value >= 1 ? [] : [{
 			path: "/inputs/MAX",
-			message: "Maximum must be an integer from 1 to 1000."
+			message: "Maximum must be an integer of 1 or more."
 		}];
 	}
 };
@@ -2461,7 +2460,7 @@ function createFixedInputEditorDefinitions(translate = (text) => text) {
 		editorId: "forEachAtPath-fixed-inputs",
 		opcodes: [`${extensionConfig.id}_forEachAtPath`],
 		contractId: "turbowarp-structured-data:forEachAtPath.MAX",
-		contractRevision: "fixed-inputs-v2",
+		contractRevision: "fixed-inputs-v3",
 		bindings: [maximumBinding, failureMode],
 		validationContext
 	}, {

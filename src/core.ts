@@ -226,8 +226,9 @@ export function iterationEntries(
   segments: readonly PathSegment[],
   maximum: number
 ): IterationEntry[] {
-  if (!Number.isInteger(maximum) || maximum < 1 || maximum > 1000) {
-    throw new StructuredDataError('ITERATION_LIMIT_EXCEEDED', 'Maximum must be from 1 to 1000.');
+  // The project chooses the maximum; there is no upper bound.
+  if (!Number.isSafeInteger(maximum) || maximum < 1) {
+    throw new StructuredDataError('ITERATION_LIMIT_EXCEEDED', 'Maximum must be an integer of 1 or more.');
   }
   const value = getAtPath(root, segments);
   const entries = Array.isArray(value)
