@@ -12,11 +12,11 @@ importers:
         specifier: ^0.9.0 || ^0.10.1
         version: 0.10.2(@kubohiroya/turbowarp-named-data@0.10.0)(supports-color@7.2.0)
       '@kubohiroya/turbowarp-named-functions':
-        specifier: '>=0.24.2 <0.27.0'
-        version: 0.26.0
+        specifier: '>=0.24.2 <0.29.0'
+        version: 0.28.1
       '@kubohiroya/turbowarp-yaml-json':
-        specifier: ^0.12.5 || ^0.13.0
-        version: 0.13.0
+        specifier: ^0.12.5 || ^0.13.0 || ^0.14.0
+        version: 0.14.0
     devDependencies:
       '@eslint/js':
         specifier: ^9.39.5
@@ -317,12 +317,16 @@ packages:
     resolution: {integrity: sha512-rp2mBezJTp0kf85Zaz8LeB24eUKSdSyIjUxaf8UQ7YYerrGaZeTY7FXpdyubyih4CDQTwbXWrEFF3goys0pqtA==}
     engines: {node: ^22.18.0 || >=24}
 
-  '@kubohiroya/turbowarp-named-functions@0.26.0':
-    resolution: {integrity: sha512-FKM4tygK2RFWosrC0FhkXweAS7ZRxr0OAyqKW0BemLbeI/mluPvLLjwWnfC06ciZrkDNx2+nF9V6+5m0XZm41g==}
+  '@kubohiroya/turbowarp-named-functions@0.28.1':
+    resolution: {integrity: sha512-Pp4mm7rjU5AjQb5MX0D/o1b/x5wWfWyN5Ya97QtdIF/+TMzVkx4NzosMStPSo8gpoP8Y+8inkSC1MjMIKCNeKA==}
     engines: {node: '>=24'}
 
   '@kubohiroya/turbowarp-yaml-json@0.13.0':
     resolution: {integrity: sha512-/1cjcp/pdkYn19M05bbKwUTuAbamm2zyiBSelEnYILyxEV2i7lPakNOkpxkdG+O8tksxz5bqbbAqWZbAjqEW3A==}
+    engines: {node: ^22.18.0 || >=24}
+
+  '@kubohiroya/turbowarp-yaml-json@0.14.0':
+    resolution: {integrity: sha512-F5L/yTPEgmQ4K4H8XTGBM7elGD9WRBoQpLL/YRvlABxjkJBW1Rh21Q1fr20Rrl0X2/6AUIEOIKeRfRiQ2dRSbQ==}
     engines: {node: ^22.18.0 || >=24}
 
   '@kubohiroya/vite-plugin-turbowarp-extension@1.0.0':
@@ -1558,9 +1562,16 @@ snapshots:
 
   '@kubohiroya/turbowarp-named-data@0.10.0': {}
 
-  '@kubohiroya/turbowarp-named-functions@0.26.0': {}
+  '@kubohiroya/turbowarp-named-functions@0.28.1': {}
 
   '@kubohiroya/turbowarp-yaml-json@0.13.0':
+    dependencies:
+      '@kubohiroya/turbowarp-document-source': 0.4.3
+      ajv: 8.20.0
+      jsonc-parser: 3.3.1
+      yaml: 2.9.1
+
+  '@kubohiroya/turbowarp-yaml-json@0.14.0':
     dependencies:
       '@kubohiroya/turbowarp-document-source': 0.4.3
       ajv: 8.20.0
