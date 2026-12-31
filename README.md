@@ -83,7 +83,7 @@ schema id and version, failing path and expectation, so callers never parse the 
 ## Installation
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-structured-data@0.18.3
+pnpm add --save-exact @kubohiroya/turbowarp-structured-data@0.19.0
 ```
 
 ## Quick start
@@ -127,6 +127,16 @@ copy, insertion, swap and deletion each emit one event. A copy records source na
 path and revision in the destination event. A failed operation keeps its revision.
 In v1, changed bindings send the full new root in diff.value, or diff.deleted for removal.
 Use a synchronous, read-only sink. Observation does not persist or restore VM state.
+
+## Reading a received event
+
+[Named Values](https://github.com/kubohiroya/turbowarp-named-values#events) 0.6.0 or later can send an event with a named value of this extension. The blocks that handle the event read it under the reserved name `@event`: `text from [@event] at path [$.detail.score]`. All reading blocks take the name, such as `for each`, and so does the source of `copy`.
+
+- `@event` is there only in the script that handles the event. Elsewhere it fails with `DATA_NOT_FOUND`.
+- It cannot be changed, replaced or deleted (`INVALID_NAME`). All receivers share the same object, which is never turned into text.
+- The name `@event` is reserved, also without Named Values.
+
+Another extension passes values on through `runtime[Symbol.for('@kubohiroya/turbowarp-structured-data/data/v1')]`. `read(target, name)` returns the stored value itself, and `write(target, name, value)` keeps one. Neither side may change it.
 
 ## Iteration and errors
 

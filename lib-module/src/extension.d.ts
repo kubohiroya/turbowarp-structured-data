@@ -23,6 +23,7 @@ export declare class StructuredDataExtension implements TurboWarpExtension {
     private disposed;
     private readonly releaseRuntimeListeners;
     private readonly unregisterSourceEditors;
+    private withdrawData?;
     private readonly unregisterFixedInputEditors;
     private readonly sourceProjections;
     private registries;
@@ -196,6 +197,9 @@ export declare class StructuredDataExtension implements TurboWarpExtension {
     private store;
     private requireData;
     private requireDataByName;
+    private eventOf;
+    /** All receivers of an event share it, so nothing can take its place or change it. */
+    private refuseEvent;
     private registryFor;
     private setBinding;
     private name;
