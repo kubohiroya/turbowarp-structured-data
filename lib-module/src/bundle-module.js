@@ -741,6 +741,26 @@ function createReadonlySchemaResolver(lookup) {
 		}
 	});
 }
+/**
+* How another extension passes structured data on without turning it into text. Values never change once they are
+* stored, since an update puts a new one in their place, so both sides can keep the same object.
+*/
+var DATA_PORT = Symbol.for("@kubohiroya/turbowarp-structured-data/data/v1");
+/** Offered by Named Values, which handles events. */
+var EVENTS_PORT = Symbol.for("@kubohiroya/turbowarp-named-values/events/v1");
+/** The name under which the blocks read the event that the running script handles. */
+var EVENT_NAME = "@event";
+/** Offers the port on the runtime; the returned function withdraws it. */
+function offerData(runtime, port) {
+	if (!runtime) return () => {};
+	const holder = runtime;
+	holder[DATA_PORT] = Object.freeze(port);
+	return () => {
+		if (holder[DATA_PORT] === port) delete holder[DATA_PORT];
+	};
+}
+/** Looked up at each use, as the other extension can be loaded later. */
+var eventOf = (runtime, thread) => runtime?.[EVENTS_PORT]?.eventOf(thread);
 /** `POSITIONS` menu values; the saved value is the visible text. */
 var DOCUMENT_TREE_POSITIONS = ["without positions", "with positions"];
 /** The depth and value limits `parse JSON` applies. No text is parsed, so no byte limit applies. */
@@ -2673,6 +2693,13 @@ var StructuredDataExtension = class {
 			throw error;
 		}
 		if (enabled) {
+			this.withdrawData = offerData(runtime, {
+				read: (target, name) => this.registryFor(target).get(name)?.value,
+				write: (target, name, value) => {
+					checkSize(value);
+					this.setBinding(target, this.name(name), value, "json");
+				}
+			});
 			this.addMissingFailureModes();
 			this.connectEditor();
 		}
@@ -2761,6 +2788,7 @@ var StructuredDataExtension = class {
 		for (const projection of this.sourceProjections) projection.dispose();
 		this.sourceProjections.clear();
 		this.releaseRuntimeListeners();
+		this.withdrawData?.();
 		this.unregisterFixedInputEditors();
 		this.unregisterSourceEditors();
 		this.clearFailures();
@@ -2822,36 +2850,38 @@ var StructuredDataExtension = class {
 		this.setBinding(util.target, name, value, "json");
 	}
 	toJson(args, util) {
-		return renderJsonDocument(this.requireData(util.target, args.NAME));
+		return renderJsonDocument(this.requireData(util, args.NAME));
 	}
 	toYaml(args, util) {
-		return renderYamlDocument(this.requireData(util.target, args.NAME));
+		return renderYamlDocument(this.requireData(util, args.NAME));
 	}
 	hasStructuredData(args, util) {
-		return this.registryFor(util.target).has(this.name(args.NAME));
+		const name = this.name(args.NAME);
+		return name === "@event" ? this.eventOf(util.thread) !== void 0 : this.registryFor(util.target).has(name);
 	}
 	deleteStructuredData(args, util) {
 		const registry = this.registryFor(util.target);
 		const name = this.name(args.NAME);
+		this.refuseEvent(name);
 		if (!registry.delete(name)) this.dataNotFound(name);
 	}
 	getJsonAtPath(args, util) {
-		return stringifyJson(getAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH)));
+		return stringifyJson(getAtPath(this.requireData(util, args.NAME), this.path(args.PATH)));
 	}
 	getTextAtPath(args, util) {
-		return scalarToText(getAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH)));
+		return scalarToText(getAtPath(this.requireData(util, args.NAME), this.path(args.PATH)));
 	}
 	hasPath(args, util) {
-		return hasAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH));
+		return hasAtPath(this.requireData(util, args.NAME), this.path(args.PATH));
 	}
 	typeAtPath(args, util) {
-		const value = getAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH));
+		const value = getAtPath(this.requireData(util, args.NAME), this.path(args.PATH));
 		return value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
 	}
 	copyAtPath(args, util) {
-		const source = getAtPath(this.requireData(util.target, args.FROM), this.path(args.SOURCE));
+		const source = getAtPath(this.requireData(util, args.FROM), this.path(args.SOURCE));
 		const name = this.name(args.NAME);
-		const root = this.requireDataByName(util.target, name);
+		const root = this.requireDataByName(util, name);
 		this.commitEdit(util.target, name, setAtPath(root, this.path(args.PATH), source));
 	}
 	appendJson(args, util) {
@@ -2876,7 +2906,7 @@ var StructuredDataExtension = class {
 	}
 	edit(args, util, edit) {
 		const name = this.name(args.NAME);
-		const root = this.requireDataByName(util.target, name);
+		const root = this.requireDataByName(util, name);
 		const candidate = editArray(root, this.path(args.PATH), edit);
 		if (candidate !== root) this.commitEdit(util.target, name, candidate);
 	}
@@ -2887,28 +2917,28 @@ var StructuredDataExtension = class {
 	}
 	setJsonAtPath(args, util) {
 		const name = this.name(args.NAME);
-		const updated = setAtPath(this.requireDataByName(util.target, name), this.path(args.PATH), parseJson(this.scratch.Cast.toString(args.VALUE)));
+		const updated = setAtPath(this.requireDataByName(util, name), this.path(args.PATH), parseJson(this.scratch.Cast.toString(args.VALUE)));
 		this.assertCandidate(util.target, name, updated);
 		this.setBinding(util.target, name, updated);
 	}
 	deleteAtPath(args, util) {
 		const name = this.name(args.NAME);
-		const updated = deleteAtPath(this.requireDataByName(util.target, name), this.path(args.PATH));
+		const updated = deleteAtPath(this.requireDataByName(util, name), this.path(args.PATH));
 		this.assertCandidate(util.target, name, updated);
 		this.setBinding(util.target, name, updated);
 	}
 	keysAtPath(args, util) {
-		return JSON.stringify(keysAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH)));
+		return JSON.stringify(keysAtPath(this.requireData(util, args.NAME), this.path(args.PATH)));
 	}
 	lengthAtPath(args, util) {
-		return lengthAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH));
+		return lengthAtPath(this.requireData(util, args.NAME), this.path(args.PATH));
 	}
 	forEachAtPath(args, util) {
 		let state = util.stackFrame[LOOP_STATE];
 		const stack = this.stackFor(util.thread);
 		if (!state) {
 			state = {
-				entries: iterationEntries(this.requireData(util.target, args.NAME), this.path(args.PATH), this.scratch.Cast.toNumber(args.MAX)),
+				entries: iterationEntries(this.requireData(util, args.NAME), this.path(args.PATH), this.scratch.Cast.toNumber(args.MAX)),
 				cursor: 0,
 				active: false
 			};
@@ -3053,13 +3083,25 @@ var StructuredDataExtension = class {
 	store(target, rawName, value, nativeRepresentation) {
 		this.setBinding(target, this.name(rawName), value, nativeRepresentation);
 	}
-	requireData(target, rawName) {
-		return this.requireDataByName(target, this.name(rawName));
+	requireData(util, rawName) {
+		return this.requireDataByName(util, this.name(rawName));
 	}
-	requireDataByName(target, name) {
+	requireDataByName({ target, thread }, name) {
+		if (name === "@event") {
+			const event = this.eventOf(thread);
+			if (event === void 0) throw new StructuredDataError("DATA_NOT_FOUND", `${EVENT_NAME} is only there while a script handles an event.`);
+			return event;
+		}
 		const binding = this.registryFor(target).get(name);
 		if (binding === void 0) this.dataNotFound(name);
 		return binding.value;
+	}
+	eventOf(thread) {
+		return eventOf(this.scratch.vm?.runtime, thread);
+	}
+	/** All receivers of an event share it, so nothing can take its place or change it. */
+	refuseEvent(name) {
+		if (name === "@event") throw new StructuredDataError("INVALID_NAME", `${EVENT_NAME} is the event being handled, and cannot be changed.`);
 	}
 	registryFor(target) {
 		let registry = this.registries.get(target);
@@ -3070,6 +3112,7 @@ var StructuredDataExtension = class {
 		return registry;
 	}
 	setBinding(target, name, value, nativeRepresentation, schemaRef) {
+		this.refuseEvent(name);
 		const registry = this.registryFor(target);
 		const previous = registry.get(name);
 		const retainedRepresentation = nativeRepresentation ?? previous?.nativeRepresentation ?? "json";

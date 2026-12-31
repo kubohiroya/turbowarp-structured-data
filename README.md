@@ -128,6 +128,16 @@ path and revision in the destination event. A failed operation keeps its revisio
 In v1, changed bindings send the full new root in diff.value, or diff.deleted for removal.
 Use a synchronous, read-only sink. Observation does not persist or restore VM state.
 
+## Reading a received event
+
+[Named Values](https://github.com/kubohiroya/turbowarp-named-values#events) 0.6.0 or later can send an event with a named value of this extension. The blocks that handle the event read it under the reserved name `@event`: `text from [@event] at path [$.detail.score]`. All reading blocks take the name, such as `for each`, and so does the source of `copy`.
+
+- `@event` is there only in the script that handles the event. Elsewhere it fails with `DATA_NOT_FOUND`.
+- It cannot be changed, replaced or deleted (`INVALID_NAME`). All receivers share the same object, which is never turned into text.
+- The name `@event` is reserved, also without Named Values.
+
+Another extension passes values on through `runtime[Symbol.for('@kubohiroya/turbowarp-structured-data/data/v1')]`. `read(target, name)` returns the stored value itself, and `write(target, name, value)` keeps one. Neither side may change it.
+
 ## Iteration and errors
 
 Arrays iterate by ascending index and objects by Unicode code-point-sorted key. `max N` must be an integer of 1 or more and defaults to 100; the project chooses it, with no upper bound. A collection larger than `N` fails rather than truncating. Server compilation requires `N` to be a static numeric literal, and the compiler also limits the total work of a route.

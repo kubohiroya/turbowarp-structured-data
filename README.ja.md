@@ -102,6 +102,16 @@ Scratchリストの1番目は、ここでは添字0です。配列 data の初�
 失敗時は版を進めません。変更後は diff.value にルート全体、削除時は diff.deleted を渡します。
 購読処理は同期・読み取り専用です。VMの復元や永続保存は行いません。
 
+## 届いたイベントを読む
+
+[Named Values](https://github.com/kubohiroya/turbowarp-named-values/blob/main/README.ja.md#イベント) 0.6.0以降では、この拡張の名前付きデータを付けてイベントを送れます。イベントを処理するブロックの中では、予約された名前`@event`で読みます。例：`[@event] の [$.detail.score] の文字列`。`項目ごとに繰り返す`など、読み取るブロックすべてと、`コピーする`のコピー元で使えます。
+
+- `@event`は、イベントを処理しているスクリプトの中だけにあります。ほかの場所では`DATA_NOT_FOUND`になります。
+- 変更、置換、削除はできません（`INVALID_NAME`）。受け手は全員、文字にしていない同じオブジェクトを読みます。
+- Named Valuesがなくても、`@event`という名前は使えません。
+
+ほかの拡張は、`runtime[Symbol.for('@kubohiroya/turbowarp-structured-data/data/v1')]`で値を受け渡しできます。`read(target, name)`は保存中の値そのものを返し、`write(target, name, value)`は値を保存します。どちらの側も、値を書き換えてはいけません。
+
 ## 反復とerror
 
 arrayはindex昇順、objectはUnicodeコードポイント順で反復します。`max N`は1以上の整数で、既定は100です。上限はなく、作品ごとに決められます。件数超過は打ち切らず失敗します。server compilerでは`N`を静的数値literalにする必要があり、route全体の処理量の上限も別にあります。

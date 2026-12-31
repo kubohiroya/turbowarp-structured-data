@@ -2,6 +2,7 @@ import {LOOP_STATE, Observations, runningBlockId, type ObservationSink} from './
 import {checkSize, editArray} from './collection.js';
 import {isStructuredDocumentSourceEnabled, isStructuredDocumentTreeEnabled} from './config.js';
 import {createDocumentSourceProjection, createReadonlySchemaResolver} from './document-source.js';
+import {EVENT_NAME, eventOf, offerData} from './data-port.js';
 import {copyDocumentTree, parseDocumentTreePositions} from './document-tree.js';
 import type {SourceDocumentRegistry} from '@kubohiroya/turbowarp-document-data/composition';
 import type {ScratchApi, TurboWarpExtension, ScratchBlockUtility} from './runtime-api.js';
@@ -203,6 +204,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
   private disposed = false;
   private readonly releaseRuntimeListeners: () => void;
   private readonly unregisterSourceEditors: () => void;
+  private withdrawData?: () => void;
   private readonly unregisterFixedInputEditors: () => void;
   private readonly sourceProjections = new Set<ReturnType<typeof createDocumentSourceProjection>>();
   private registries = new WeakMap<object, Map<string, StructuredDataBinding>>();
@@ -305,6 +307,13 @@ export class StructuredDataExtension implements TurboWarpExtension {
       throw error;
     }
     if (enabled) {
+      this.withdrawData = offerData(runtime, {
+        read: (target, name) => this.registryFor(target).get(name)?.value,
+        write: (target, name, value) => {
+          checkSize(value);
+          this.setBinding(target, this.name(name), value, 'json');
+        }
+      });
       this.addMissingFailureModes();
       this.connectEditor();
     }
@@ -411,6 +420,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
     for (const projection of this.sourceProjections) projection.dispose();
     this.sourceProjections.clear();
     this.releaseRuntimeListeners();
+    this.withdrawData?.();
     this.unregisterFixedInputEditors();
     this.unregisterSourceEditors();
     this.clearFailures();
@@ -496,50 +506,52 @@ export class StructuredDataExtension implements TurboWarpExtension {
   }
 
   public toJson(args: {NAME: unknown}, util: ScratchBlockUtility): string {
-    return renderJsonDocument(this.requireData(util.target, args.NAME));
+    return renderJsonDocument(this.requireData(util, args.NAME));
   }
 
   public toYaml(args: {NAME: unknown}, util: ScratchBlockUtility): string {
-    return renderYamlDocument(this.requireData(util.target, args.NAME));
+    return renderYamlDocument(this.requireData(util, args.NAME));
   }
 
   public hasStructuredData(args: {NAME: unknown}, util: ScratchBlockUtility): boolean {
-    return this.registryFor(util.target).has(this.name(args.NAME));
+    const name = this.name(args.NAME);
+    return name === EVENT_NAME ? this.eventOf(util.thread) !== undefined : this.registryFor(util.target).has(name);
   }
 
   public deleteStructuredData(args: {NAME: unknown}, util: ScratchBlockUtility): void {
     const registry = this.registryFor(util.target);
     const name = this.name(args.NAME);
+    this.refuseEvent(name);
     if (!registry.delete(name)) this.dataNotFound(name);
   }
 
   public getJsonAtPath(args: NamedPathArguments, util: ScratchBlockUtility): string {
     return stringifyJson(
-      getAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH))
+      getAtPath(this.requireData(util, args.NAME), this.path(args.PATH))
     );
   }
 
   public getTextAtPath(args: NamedPathArguments, util: ScratchBlockUtility): string {
     return scalarToText(
-      getAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH))
+      getAtPath(this.requireData(util, args.NAME), this.path(args.PATH))
     );
   }
 
   public hasPath(args: NamedPathArguments, util: ScratchBlockUtility): boolean {
-    return hasAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH));
+    return hasAtPath(this.requireData(util, args.NAME), this.path(args.PATH));
   }
 
   public typeAtPath(args: NamedPathArguments, util: ScratchBlockUtility): string {
-    const value = getAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH));
+    const value = getAtPath(this.requireData(util, args.NAME), this.path(args.PATH));
     return value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
   }
 
   public copyAtPath(
     args: NamedPathArguments & {FROM: unknown; SOURCE: unknown}, util: ScratchBlockUtility
   ): void {
-    const source = getAtPath(this.requireData(util.target, args.FROM), this.path(args.SOURCE));
+    const source = getAtPath(this.requireData(util, args.FROM), this.path(args.SOURCE));
     const name = this.name(args.NAME);
-    const root = this.requireDataByName(util.target, name);
+    const root = this.requireDataByName(util, name);
     this.commitEdit(util.target, name, setAtPath(root, this.path(args.PATH), source));
   }
 
@@ -561,7 +573,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
 
   private edit(args: NamedPathArguments, util: ScratchBlockUtility, edit: Parameters<typeof editArray>[2]): void {
     const name = this.name(args.NAME);
-    const root = this.requireDataByName(util.target, name);
+    const root = this.requireDataByName(util, name);
     const candidate = editArray(root, this.path(args.PATH), edit);
     if (candidate !== root) this.commitEdit(util.target, name, candidate);
   }
@@ -578,7 +590,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
   ): void {
     const name = this.name(args.NAME);
     const updated = setAtPath(
-      this.requireDataByName(util.target, name),
+      this.requireDataByName(util, name),
       this.path(args.PATH),
       parseJsonValue(this.scratch.Cast.toString(args.VALUE))
     );
@@ -589,7 +601,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
   public deleteAtPath(args: NamedPathArguments, util: ScratchBlockUtility): void {
     const name = this.name(args.NAME);
     const updated = deleteAtPath(
-      this.requireDataByName(util.target, name),
+      this.requireDataByName(util, name),
       this.path(args.PATH)
     );
     this.assertCandidate(util.target, name, updated);
@@ -598,12 +610,12 @@ export class StructuredDataExtension implements TurboWarpExtension {
 
   public keysAtPath(args: NamedPathArguments, util: ScratchBlockUtility): string {
     return JSON.stringify(
-      keysAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH))
+      keysAtPath(this.requireData(util, args.NAME), this.path(args.PATH))
     );
   }
 
   public lengthAtPath(args: NamedPathArguments, util: ScratchBlockUtility): number {
-    return lengthAtPath(this.requireData(util.target, args.NAME), this.path(args.PATH));
+    return lengthAtPath(this.requireData(util, args.NAME), this.path(args.PATH));
   }
 
   public forEachAtPath(
@@ -616,7 +628,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
     if (!state) {
       state = {
         entries: iterationEntries(
-          this.requireData(util.target, args.NAME),
+          this.requireData(util, args.NAME),
           this.path(args.PATH),
           this.scratch.Cast.toNumber(args.MAX)
         ),
@@ -842,14 +854,28 @@ export class StructuredDataExtension implements TurboWarpExtension {
     this.setBinding(target, this.name(rawName), value, nativeRepresentation);
   }
 
-  private requireData(target: object, rawName: unknown): JsonValue {
-    return this.requireDataByName(target, this.name(rawName));
+  private requireData(util: ScratchBlockUtility, rawName: unknown): JsonValue {
+    return this.requireDataByName(util, this.name(rawName));
   }
 
-  private requireDataByName(target: object, name: string): JsonValue {
+  private requireDataByName({target, thread}: ScratchBlockUtility, name: string): JsonValue {
+    if (name === EVENT_NAME) {
+      const event = this.eventOf(thread);
+      if (event === undefined) throw new StructuredDataError('DATA_NOT_FOUND', `${EVENT_NAME} is only there while a script handles an event.`);
+      return event;
+    }
     const binding = this.registryFor(target).get(name);
     if (binding === undefined) this.dataNotFound(name);
     return binding.value;
+  }
+
+  private eventOf(thread: object): JsonValue | undefined {
+    return eventOf(this.scratch.vm?.runtime, thread);
+  }
+
+  /** All receivers of an event share it, so nothing can take its place or change it. */
+  private refuseEvent(name: string): void {
+    if (name === EVENT_NAME) throw new StructuredDataError('INVALID_NAME', `${EVENT_NAME} is the event being handled, and cannot be changed.`);
   }
 
   private registryFor(target: object): Map<string, StructuredDataBinding> {
@@ -868,6 +894,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
     nativeRepresentation?: 'json' | 'yaml',
     schemaRef?: SchemaReference
   ): void {
+    this.refuseEvent(name);
     const registry = this.registryFor(target);
     const previous = registry.get(name);
     const retainedRepresentation =
