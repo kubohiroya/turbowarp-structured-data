@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-structured-data",
-  "version": "0.19.1",
+  "version": "0.19.2",
   "description": "Named structured data with JSON/YAML codecs and deterministic path operations for TurboWarp.",
   "author": {
     "name": "Hiroya Kubo",
@@ -87,7 +87,7 @@
     "vite": "^8.2.2",
     "vitest": "^5.0.0",
     "react-dom": "18.3.1",
-    "@kubohiroya/turbowarp-extension-data-editor": "^0.13.8"
+    "@kubohiroya/turbowarp-extension-data-editor": "^0.13.10"
   },
   "dependencies": {
     "@kubohiroya/turbowarp-yaml-json": "^0.12.5 || ^0.13.0 || ^0.14.0",

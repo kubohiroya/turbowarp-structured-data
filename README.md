@@ -83,7 +83,7 @@ schema id and version, failing path and expectation, so callers never parse the 
 ## Installation
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-structured-data@0.19.1
+pnpm add --save-exact @kubohiroya/turbowarp-structured-data@0.19.2
 ```
 
 ## Quick start
