@@ -7784,6 +7784,79 @@ function parseFixedNumberInput(input) {
 		value
 	}) : invalidNumber;
 }
+/** Registers at once, and again for each project until disposed. */
+function startRegistration(scratch, runtime, definitions) {
+	const { gui = {} } = scratch || {};
+	const api = gui.blockEditors;
+	if (!api || api.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function") return void 0;
+	const events = runtime || {};
+	const removers = [];
+	let registered = false;
+	let disposed = false;
+	let between = false;
+	const release = () => {
+		registered = false;
+		for (const remove of removers.splice(0).reverse()) remove();
+	};
+	const register = () => {
+		if (disposed || registered) return;
+		registered = true;
+		try {
+			for (const definition of definitions) {
+				const remove = api.registerFixedInputEditor(definition);
+				if (typeof remove !== "function") throw new TypeError("Invalid fixed input registration disposer.");
+				removers.push(remove);
+			}
+		} catch (error) {
+			release();
+			throw error;
+		}
+	};
+	const restore = () => {
+		between = false;
+		try {
+			register();
+		} catch (error) {
+			console.error("Fixed input editors were not registered again:", error);
+		}
+	};
+	const suspend = () => {
+		between = true;
+		release();
+	};
+	const dispose = () => {
+		if (disposed) return;
+		disposed = true;
+		if (events.off) {
+			events.off("RUNTIME_DISPOSED", suspend);
+			events.off("PROJECT_LOADED", restore);
+		}
+		release();
+	};
+	try {
+		register();
+		if (events.on) {
+			events.on("RUNTIME_DISPOSED", suspend);
+			events.on("PROJECT_LOADED", restore);
+		}
+	} catch (error) {
+		dispose();
+		throw error;
+	}
+	return {
+		register,
+		betweenProjects: () => between,
+		dispose
+	};
+}
+/**
+* Registers `definitions` again for each project, until disposed. An extension that does this itself
+* must stop, or its editors are registered twice. Returns `undefined` without GUI support.
+*/
+function registerFixedInputDefinitions(scratch, runtime, definitions) {
+	const registration = startRegistration(scratch, runtime, definitions);
+	return registration && registration.dispose;
+}
 var block_definitions_default = {
 	extensionName: "Structured Data",
 	menus: { "documentTreePositions": {
@@ -9041,61 +9114,10 @@ function createFixedInputEditorDefinitions(translate = (text) => text) {
 	}];
 }
 createFixedInputEditorDefinitions();
-/**
-* Register metadata only; the GUI startup capability owns editor activation.
-* Every project load disposes the runtime, which releases the registrations, but the extension
-* stays loaded for the next project, so they are registered again once that project has loaded.
-* Only the returned owner dispose is final.
-*/
+/** Registers the editors again for each project, until the returned owner dispose is called. */
 function registerFixedInputEditors(scratch, definitions, runtimeOverride) {
-	const host = scratch;
-	const api = host.gui?.blockEditors;
-	if (!definitions.length || api?.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function") return () => {};
-	const runtime = runtimeOverride ?? host.vm?.runtime;
-	const removers = [];
-	let active = true;
-	let released = false;
-	const release = () => {
-		for (const remove of removers.splice(0).reverse()) remove();
-	};
-	const register = () => {
-		try {
-			for (const definition of definitions) {
-				const remove = api.registerFixedInputEditor.call(api, definition);
-				if (typeof remove !== "function") throw new TypeError("Invalid fixed input registration disposer.");
-				removers.push(remove);
-			}
-		} catch (error) {
-			release();
-			throw error;
-		}
-	};
-	const releaseForProjectLoad = () => {
-		if (!active || released) return;
-		released = true;
-		release();
-	};
-	const restoreAfterProjectLoad = () => {
-		if (!active || !released) return;
-		register();
-		released = false;
-	};
-	const dispose = () => {
-		if (!active) return;
-		active = false;
-		runtime?.off?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.off?.("PROJECT_LOADED", restoreAfterProjectLoad);
-		release();
-	};
-	try {
-		register();
-		runtime?.on?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.on?.("PROJECT_LOADED", restoreAfterProjectLoad);
-	} catch (error) {
-		dispose();
-		throw error;
-	}
-	return dispose;
+	const runtime = runtimeOverride ?? scratch?.vm?.runtime;
+	return (definitions.length ? registerFixedInputDefinitions(scratch, runtime, definitions) : void 0) ?? (() => {});
 }
 function sourceBinding(argument, bundle, read, check = read, format = "json", uiSchema) {
 	return {
