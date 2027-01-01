@@ -1,4 +1,4 @@
-import {parseFixedNumberInput} from '@kubohiroya/turbowarp-extension-data-editor';
+import {parseFixedNumberInput, registerFixedInputDefinitions} from '@kubohiroya/turbowarp-extension-data-editor';
 import type {FixedInputBinding, FixedInputEditorOptions} from '@kubohiroya/turbowarp-extension-data-editor';
 import {extensionConfig} from './config.js';
 import definitions from './block-definitions.json' with {type: 'json'};
@@ -73,60 +73,10 @@ export function createFixedInputEditorDefinitions(
 
 export const fixedInputEditorDefinitions = createFixedInputEditorDefinitions();
 
-interface RuntimeLifetime {
-  on?: (event: string, listener: () => void) => void;
-  off?: (event: string, listener: () => void) => void;
-}
-
-/**
- * Register metadata only; the GUI startup capability owns editor activation.
- * Every project load disposes the runtime, which releases the registrations, but the extension
- * stays loaded for the next project, so they are registered again once that project has loaded.
- * Only the returned owner dispose is final.
- */
+/** Registers the editors again for each project, until the returned owner dispose is called. */
 export function registerFixedInputEditors(
-  scratch: unknown, definitions: readonly FixedInputEditorOptions[], runtimeOverride?: RuntimeLifetime
+  scratch: unknown, definitions: readonly FixedInputEditorOptions[], runtimeOverride?: unknown
 ): () => void {
-  const host = scratch as {gui?: {blockEditors?: {apiVersion?: number;
-    registerFixedInputEditor?: (options: FixedInputEditorOptions) => () => void}};
-    vm?: {runtime?: RuntimeLifetime}};
-  const api = host.gui?.blockEditors;
-  if (!definitions.length || api?.apiVersion !== 1 || typeof api.registerFixedInputEditor !== 'function') return () => {};
-  const runtime = runtimeOverride ?? host.vm?.runtime;
-  const removers: (() => void)[] = [];
-  let active = true;
-  let released = false;
-  const release = () => {for (const remove of removers.splice(0).reverse()) remove();};
-  const register = () => {
-    try {
-      for (const definition of definitions) {
-        const remove = api.registerFixedInputEditor!.call(api, definition);
-        if (typeof remove !== 'function') throw new TypeError('Invalid fixed input registration disposer.');
-        removers.push(remove);
-      }
-    } catch (error) {release(); throw error;}
-  };
-  const releaseForProjectLoad = () => {
-    if (!active || released) return;
-    released = true;
-    release();
-  };
-  const restoreAfterProjectLoad = () => {
-    if (!active || !released) return;
-    register();
-    released = false;
-  };
-  const dispose = () => {
-    if (!active) return;
-    active = false;
-    runtime?.off?.('RUNTIME_DISPOSED', releaseForProjectLoad);
-    runtime?.off?.('PROJECT_LOADED', restoreAfterProjectLoad);
-    release();
-  };
-  try {
-    register();
-    runtime?.on?.('RUNTIME_DISPOSED', releaseForProjectLoad);
-    runtime?.on?.('PROJECT_LOADED', restoreAfterProjectLoad);
-  } catch (error) {dispose(); throw error;}
-  return dispose;
+  const runtime = runtimeOverride ?? (scratch as {vm?: {runtime?: unknown}} | undefined)?.vm?.runtime;
+  return (definitions.length ? registerFixedInputDefinitions(scratch, runtime, definitions) : undefined) ?? (() => {});
 }
