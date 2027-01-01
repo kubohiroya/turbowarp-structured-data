@@ -1289,6 +1289,59 @@ var sourceEditorDefinitions = [
 		settings: null
 	})
 }));
+/**
+* Registers editors of inputs with the GUI, when it has `method`. Loading a project disposes the runtime, and the GUI
+* then drops the editors, but the extension stays for the next project. So they are registered again once it has loaded.
+* A function for `definitions` is asked each time.
+*/
+function registerInputEditors(scratch, method, definitions, lifetime) {
+	const host = scratch;
+	const api = host.gui?.blockEditors;
+	const register = api?.[method];
+	if (!definitions.length && typeof definitions !== "function" || api?.apiVersion !== 1 || typeof register !== "function") return Object.assign(() => void 0, { again: () => void 0 });
+	const runtime = lifetime ?? host.vm?.runtime;
+	const removers = [];
+	let between = false;
+	let ended = false;
+	const remove = () => {
+		for (const each of removers.splice(0).reverse()) each();
+	};
+	const add = () => {
+		try {
+			for (const definition of typeof definitions === "function" ? definitions() : definitions) {
+				const undo = register.call(api, definition);
+				if (typeof undo !== "function") throw new TypeError("Invalid input editor registration disposer.");
+				removers.push(undo);
+			}
+		} catch (error) {
+			remove();
+			throw error;
+		}
+	};
+	const again = () => {
+		if (between || ended) return;
+		remove();
+		add();
+	};
+	const release = () => {
+		between = true;
+		remove();
+	};
+	const restore = () => {
+		if (!between) return;
+		between = false;
+		again();
+	};
+	add();
+	runtime?.on?.("RUNTIME_DISPOSED", release);
+	runtime?.on?.("PROJECT_LOADED", restore);
+	return Object.assign(() => {
+		ended = true;
+		runtime?.off?.("RUNTIME_DISPOSED", release);
+		runtime?.off?.("PROJECT_LOADED", restore);
+		remove();
+	}, { again });
+}
 var block_definitions_default = {
 	extensionName: "Structured Data",
 	menus: { "documentTreePositions": {
@@ -2475,60 +2528,6 @@ function createFixedInputEditorDefinitions(translate = (text) => text) {
 	}];
 }
 var fixedInputEditorDefinitions = createFixedInputEditorDefinitions();
-/**
-* Register metadata only; the GUI startup capability owns editor activation.
-* Every project load disposes the runtime, which releases the registrations, but the extension
-* stays loaded for the next project, so they are registered again once that project has loaded.
-* Only the returned owner dispose is final.
-*/
-function registerFixedInputEditors(scratch, definitions, runtimeOverride) {
-	const host = scratch;
-	const api = host.gui?.blockEditors;
-	if (!definitions.length || api?.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function") return () => {};
-	const runtime = runtimeOverride ?? host.vm?.runtime;
-	const removers = [];
-	let active = true;
-	let released = false;
-	const release = () => {
-		for (const remove of removers.splice(0).reverse()) remove();
-	};
-	const register = () => {
-		try {
-			for (const definition of definitions) {
-				const remove = api.registerFixedInputEditor.call(api, definition);
-				if (typeof remove !== "function") throw new TypeError("Invalid fixed input registration disposer.");
-				removers.push(remove);
-			}
-		} catch (error) {
-			release();
-			throw error;
-		}
-	};
-	const releaseForProjectLoad = () => {
-		if (!active || released) return;
-		released = true;
-		release();
-	};
-	const restoreAfterProjectLoad = () => {
-		if (!active || !released) return;
-		register();
-		released = false;
-	};
-	const dispose = () => {
-		if (!active) return;
-		active = false;
-		runtime?.off?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.off?.("PROJECT_LOADED", restoreAfterProjectLoad);
-		release();
-	};
-	try {
-		register();
-		runtime?.on?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.on?.("PROJECT_LOADED", restoreAfterProjectLoad);
-	} catch (error) {
-		dispose();
-		throw error;
-	}
-	return dispose;
-}
+/** Register metadata only; the GUI startup capability owns editor activation. */
+var registerFixedInputEditors = (scratch, definitions, runtime) => registerInputEditors(scratch, "registerFixedInputEditor", definitions, runtime);
 export { canonicalBundle, fixedInputEditorDefinitions, fixedInputSchemaBundle, registerFixedInputEditors, registerSourceEditors, sourceBinding, sourceEditorDefinitions };

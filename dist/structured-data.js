@@ -7,6 +7,18 @@
 (function (Scratch) {
   'use strict';
 
+/** What every extension of the family needs to describe itself to TurboWarp. No DOM and no VM. */
+/** What an entry for bundles says about the extension before there is a host. */
+var moduleMetadata = ({ id, unsandboxed }) => Object.freeze({
+	formatVersion: 1,
+	id,
+	unsandboxed: unsandboxed ? "required" : "not-needed"
+});
+/** For a standalone script, before it registers an extension that cannot work in the sandbox. */
+function requireUnsandboxed({ extensions }, { name, unsandboxed }) {
+	if (unsandboxed && !extensions.unsandboxed) throw new Error(`${name} must run unsandboxed. When TurboWarp asks to load it, choose to run it without the sandbox.`);
+}
+var isJapanese = ({ translate }) => /^ja(?:-|$)/i.test(translate?.language ?? "");
 var extension_config_default = {
 	id: "kubohiroyastructureddata",
 	slug: "structured-data",
@@ -7744,6 +7756,59 @@ function ownCapturedJson(root, details) {
 	};
 	return copy(root, 0);
 }
+/**
+* Registers editors of inputs with the GUI, when it has `method`. Loading a project disposes the runtime, and the GUI
+* then drops the editors, but the extension stays for the next project. So they are registered again once it has loaded.
+* A function for `definitions` is asked each time.
+*/
+function registerInputEditors(scratch, method, definitions, lifetime) {
+	const host = scratch;
+	const api = host.gui?.blockEditors;
+	const register = api?.[method];
+	if (!definitions.length && typeof definitions !== "function" || api?.apiVersion !== 1 || typeof register !== "function") return Object.assign(() => void 0, { again: () => void 0 });
+	const runtime = lifetime ?? host.vm?.runtime;
+	const removers = [];
+	let between = false;
+	let ended = false;
+	const remove = () => {
+		for (const each of removers.splice(0).reverse()) each();
+	};
+	const add = () => {
+		try {
+			for (const definition of typeof definitions === "function" ? definitions() : definitions) {
+				const undo = register.call(api, definition);
+				if (typeof undo !== "function") throw new TypeError("Invalid input editor registration disposer.");
+				removers.push(undo);
+			}
+		} catch (error) {
+			remove();
+			throw error;
+		}
+	};
+	const again = () => {
+		if (between || ended) return;
+		remove();
+		add();
+	};
+	const release = () => {
+		between = true;
+		remove();
+	};
+	const restore = () => {
+		if (!between) return;
+		between = false;
+		again();
+	};
+	add();
+	runtime?.on?.("RUNTIME_DISPOSED", release);
+	runtime?.on?.("PROJECT_LOADED", restore);
+	return Object.assign(() => {
+		ended = true;
+		runtime?.off?.("RUNTIME_DISPOSED", release);
+		runtime?.off?.("PROJECT_LOADED", restore);
+		remove();
+	}, { again });
+}
 var numberToken = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u;
 var invalidNumber = Object.freeze({
 	kind: "invalid",
@@ -9030,62 +9095,8 @@ function createFixedInputEditorDefinitions(translate = (text) => text) {
 	}];
 }
 createFixedInputEditorDefinitions();
-/**
-* Register metadata only; the GUI startup capability owns editor activation.
-* Every project load disposes the runtime, which releases the registrations, but the extension
-* stays loaded for the next project, so they are registered again once that project has loaded.
-* Only the returned owner dispose is final.
-*/
-function registerFixedInputEditors(scratch, definitions, runtimeOverride) {
-	const host = scratch;
-	const api = host.gui?.blockEditors;
-	if (!definitions.length || api?.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function") return () => {};
-	const runtime = runtimeOverride ?? host.vm?.runtime;
-	const removers = [];
-	let active = true;
-	let released = false;
-	const release = () => {
-		for (const remove of removers.splice(0).reverse()) remove();
-	};
-	const register = () => {
-		try {
-			for (const definition of definitions) {
-				const remove = api.registerFixedInputEditor.call(api, definition);
-				if (typeof remove !== "function") throw new TypeError("Invalid fixed input registration disposer.");
-				removers.push(remove);
-			}
-		} catch (error) {
-			release();
-			throw error;
-		}
-	};
-	const releaseForProjectLoad = () => {
-		if (!active || released) return;
-		released = true;
-		release();
-	};
-	const restoreAfterProjectLoad = () => {
-		if (!active || !released) return;
-		register();
-		released = false;
-	};
-	const dispose = () => {
-		if (!active) return;
-		active = false;
-		runtime?.off?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.off?.("PROJECT_LOADED", restoreAfterProjectLoad);
-		release();
-	};
-	try {
-		register();
-		runtime?.on?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.on?.("PROJECT_LOADED", restoreAfterProjectLoad);
-	} catch (error) {
-		dispose();
-		throw error;
-	}
-	return dispose;
-}
+/** Register metadata only; the GUI startup capability owns editor activation. */
+var registerFixedInputEditors = (scratch, definitions, runtime) => registerInputEditors(scratch, "registerFixedInputEditor", definitions, runtime);
 function sourceBinding(argument, bundle, read, check = read, format = "json", uiSchema) {
 	return {
 		argument,
@@ -9873,10 +9884,6 @@ var japanese = {
 	schemaOf: "[NAME] の Schema",
 	lastError: "直前の構造化データのエラー"
 };
-/** Whether the editor shows Japanese. Read on every call, because the language can change. */
-function isJapanese(translate) {
-	return /^ja(?:-|$)/iu.test(translate.language ?? "");
-}
 var blockDefinitions = block_definitions_default.blocks;
 var menuDefinitions = block_definitions_default.menus;
 var FAILURE_OPCODES = new Set(blockDefinitions.filter(({ opcode }) => canFail(opcode)).map(({ opcode }) => `${extensionConfig.id}_${opcode}`));
@@ -10022,7 +10029,7 @@ var StructuredDataExtension = class {
 	failureText(text) {
 		const { translate } = this.scratch;
 		if (!translate) return text;
-		return (isJapanese(translate) ? failureJapanese[text] : void 0) ?? translate(text);
+		return (isJapanese({ translate }) ? failureJapanese[text] : void 0) ?? translate(text);
 	}
 	addMissingFailureModes() {
 		addMissingFailureModes(this.scratch.vm?.runtime?.targets ?? [], FAILURE_OPCODES, this.failureModesChecked);
@@ -10471,7 +10478,7 @@ var StructuredDataExtension = class {
 			opcode: block.opcode,
 			func: blockMethod(block.opcode),
 			blockType: this.scratch.BlockType[block.blockType],
-			text: ((isJapanese(this.scratch.translate) ? japanese[block.opcode] : void 0) ?? this.scratch.translate(block.text)) + (failing ? ` [${FAILURE_ARGUMENT}]` : ""),
+			text: ((isJapanese(this.scratch) ? japanese[block.opcode] : void 0) ?? this.scratch.translate(block.text)) + (failing ? ` [${FAILURE_ARGUMENT}]` : ""),
 			...failing && this.hidesDefaultFailureMode && !SOURCE_EDITOR_OPCODES.has(block.opcode) ? { extensions: [HIDE_DEFAULT_EXTENSION] } : {},
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => [name, {
 				type: this.scratch.ArgumentType[argument.type],
@@ -10485,16 +10492,12 @@ var StructuredDataExtension = class {
 		};
 	}
 };
-Object.freeze({
-	formatVersion: 1,
-	id: extensionConfig.id,
-	unsandboxed: extensionConfig.unsandboxed ? "required" : "not-needed"
-});
+moduleMetadata(extensionConfig);
 /** The caller supplies the member host and owns registration and lifetime. */
 function createExtension(scratch) {
 	return new StructuredDataExtension(scratch);
 }
-if (extensionConfig.unsandboxed && !Scratch.extensions.unsandboxed) throw new Error(`${extensionConfig.name} must run unsandboxed.`);
+requireUnsandboxed(Scratch, extensionConfig);
 Scratch.extensions.register(createExtension(Scratch));
 
 })(Scratch);

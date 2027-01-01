@@ -1,3 +1,4 @@
+import {isJapanese} from '@kubohiroya/turbowarp-runtime-adapter/extension';
 import {LOOP_STATE, Observations, runningBlockId, type ObservationSink} from './observation.js';
 import {checkSize, editArray} from './collection.js';
 import {isStructuredDocumentSourceEnabled, isStructuredDocumentTreeEnabled} from './config.js';
@@ -147,11 +148,6 @@ const japanese: Record<string, string> = {
   schemaOf: '[NAME] の Schema',
   lastError: '直前の構造化データのエラー'
 };
-
-/** Whether the editor shows Japanese. Read on every call, because the language can change. */
-function isJapanese(translate: {readonly language?: string}): boolean {
-  return /^ja(?:-|$)/iu.test(translate.language ?? '');
-}
 
 interface NamedPathArguments {
   NAME: unknown;
@@ -342,7 +338,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
   private failureText(text: string): string {
     const {translate} = this.scratch;
     if (!translate) return text;
-    return (isJapanese(translate) ? failureJapanese[text] : undefined) ?? translate(text);
+    return (isJapanese({translate}) ? failureJapanese[text] : undefined) ?? translate(text);
   }
 
   private addMissingFailureModes(): void {
@@ -972,7 +968,7 @@ export class StructuredDataExtension implements TurboWarpExtension {
       opcode: block.opcode,
       func: blockMethod(block.opcode),
       blockType: this.scratch.BlockType[block.blockType],
-      text: ((isJapanese(this.scratch.translate) ? japanese[block.opcode] : undefined) ?? this.scratch.translate(block.text))
+      text: ((isJapanese(this.scratch) ? japanese[block.opcode] : undefined) ?? this.scratch.translate(block.text))
         + (failing ? ` [${FAILURE_ARGUMENT}]` : ''),
       ...(failing && this.hidesDefaultFailureMode && !SOURCE_EDITOR_OPCODES.has(block.opcode)
         ? {extensions: [HIDE_DEFAULT_EXTENSION]} : {}),
