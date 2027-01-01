@@ -2,6 +2,7 @@ import type {
   SourceDocumentReference,
   SourceDocumentRegistry
 } from '@kubohiroya/turbowarp-document-data/composition';
+import {listen, type RuntimeEvents} from '@kubohiroya/turbowarp-runtime-adapter/extension';
 import {parseJsonDocument, parseYamlDocument} from './codecs.js';
 import {cloneJson, StructuredDataError, type JsonValue} from './core.js';
 import {parseSchemaReference, schemaKey, type SchemaEntry, type SchemaReference} from './schema.js';
@@ -10,10 +11,6 @@ export interface SourceProjection {
   readonly filename: string;
   readonly format: 'json' | 'yaml';
   readonly value: JsonValue;
-}
-interface RuntimeEvents {
-  on(event: string, listener: () => void): void;
-  off?(event: string, listener: () => void): void;
 }
 export interface SourceProjectionOptions {
   readonly documents: SourceDocumentRegistry;
@@ -39,18 +36,13 @@ export function createDocumentSourceProjection({
     values = new WeakMap();
     generation++;
   };
-  const stop = () => clear();
   const close = () => {
     if (disposed) return;
     disposed = true;
     clear();
-    runtime?.off?.('PROJECT_STOP_ALL', stop);
-    runtime?.off?.('RUNTIME_DISPOSED', stop);
-    runtime?.off?.('PROJECT_LOADED', stop);
+    stopListening();
   };
-  runtime?.on('PROJECT_STOP_ALL', stop);
-  runtime?.on('RUNTIME_DISPOSED', stop);
-  runtime?.on('PROJECT_LOADED', stop);
+  const stopListening = listen(runtime, {PROJECT_STOP_ALL: clear, RUNTIME_DISPOSED: clear, PROJECT_LOADED: clear});
   return Object.freeze({
     project(target: object, name: string, reference: SourceDocumentReference): SourceProjection {
       if (disposed)

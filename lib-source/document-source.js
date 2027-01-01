@@ -1,3 +1,4 @@
+import { listen } from '@kubohiroya/turbowarp-runtime-adapter/extension';
 import { parseJsonDocument, parseYamlDocument } from './codecs.js';
 import { cloneJson, StructuredDataError } from './core.js';
 import { parseSchemaReference, schemaKey } from './schema.js';
@@ -10,19 +11,14 @@ export function createDocumentSourceProjection({ documents, runtime, publish }) 
         values = new WeakMap();
         generation++;
     };
-    const stop = () => clear();
     const close = () => {
         if (disposed)
             return;
         disposed = true;
         clear();
-        runtime?.off?.('PROJECT_STOP_ALL', stop);
-        runtime?.off?.('RUNTIME_DISPOSED', stop);
-        runtime?.off?.('PROJECT_LOADED', stop);
+        stopListening();
     };
-    runtime?.on('PROJECT_STOP_ALL', stop);
-    runtime?.on('RUNTIME_DISPOSED', stop);
-    runtime?.on('PROJECT_LOADED', stop);
+    const stopListening = listen(runtime, { PROJECT_STOP_ALL: clear, RUNTIME_DISPOSED: clear, PROJECT_LOADED: clear });
     return Object.freeze({
         project(target, name, reference) {
             if (disposed)

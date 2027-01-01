@@ -10,6 +10,199 @@ var extensionConfig = {
 	blockIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3QgeD0iNCIgeT0iOCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjMyIiByeD0iNiIgZmlsbD0iIzhBNTVENyIvPjxwYXRoIGQ9Ik0xOSAxNWMtMyAwLTIgNy01IDkgMyAyIDIgOSA1IDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjkgMTVjMyAwIDIgNyA1IDktMyAyLTIgOS01IDkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjI0IiByPSIyLjIiIGZpbGw9IiNmZmYiLz48L3N2Zz4=",
 	unsandboxed: true
 };
+var numberToken = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u;
+var invalidNumber = Object.freeze({
+	kind: "invalid",
+	code: "fixed-number-input-invalid"
+});
+/**
+* Parse a NEW numeric draft according to NP-finite-new-input-v1.
+* Never apply this to opening/no-op raw values or use it as an owner validator.
+* Keep the validated token so negative zero, precision and exponent spelling survive.
+*/
+function parseFixedNumberInput(input) {
+	if (typeof input === "number") {
+		if (!Number.isFinite(input)) return invalidNumber;
+		return Object.freeze({
+			kind: "valid",
+			token: Object.is(input, -0) ? "-0" : String(input),
+			value: input
+		});
+	}
+	if (typeof input !== "string") return invalidNumber;
+	const token = input.trim();
+	if (!numberToken.test(token)) return invalidNumber;
+	const value = Number(token);
+	return Number.isFinite(value) ? Object.freeze({
+		kind: "valid",
+		token,
+		value
+	}) : invalidNumber;
+}
+/** Reads a saved number. Spellings such as `001` are projections only; blank and nonfinite text throws. */
+function readFixedNumber(value) {
+	if (typeof value !== "string" && typeof value !== "number" || typeof value === "string" && value.trim() === "") throw new TypeError("Invalid numeric projection.");
+	const number = Number(value);
+	if (!Number.isFinite(number)) throw new TypeError("Invalid numeric projection.");
+	return number;
+}
+var validateCandidate = ({ argument, validate }, accepts) => (candidate, _context, snapshot) => {
+	try {
+		if (accepts(candidate) && (!validate || validate(candidate, snapshot))) return [];
+	} catch (_a) {}
+	return [{
+		path: argument,
+		message: "Check this value before saving."
+	}];
+};
+var labelled = ({ label }) => label === void 0 ? {} : { label };
+/** A number input: old spellings are shown, and only a strict new number is written. */
+function fixedNumberBinding(options) {
+	return {
+		argument: options.argument,
+		schemaBundle: options.schemaBundle,
+		control: {
+			kind: "number",
+			...labelled(options)
+		},
+		read: readFixedNumber,
+		encode(value) {
+			const parsed = parseFixedNumberInput(value);
+			if (parsed.kind !== "valid") throw new TypeError("Invalid new number.");
+			return parsed.token;
+		},
+		validateCandidate: validateCandidate(options, (candidate) => {
+			readFixedNumber(candidate);
+			return true;
+		})
+	};
+}
+/** A closed list of values. An unknown saved value is shown as it is until a choice replaces it. */
+function fixedChoiceBinding(options) {
+	const { choices, normalize = (value) => value } = options;
+	const known = (value) => choices.some((choice) => choice.value === value);
+	return {
+		argument: options.argument,
+		schemaBundle: options.schemaBundle,
+		control: {
+			kind: "enum",
+			...labelled(options),
+			choices
+		},
+		read(value) {
+			if (typeof value !== "string") throw new TypeError("Invalid string projection.");
+			const choice = normalize(value);
+			return known(choice) ? choice : value;
+		},
+		encode(value) {
+			if (typeof value !== "string" || !known(value)) throw new TypeError("Invalid new enum value.");
+			return value;
+		},
+		validateCandidate: validateCandidate(options, known)
+	};
+}
+var methods = {
+	fixedInputs: "registerFixedInputEditor",
+	schemaBundles: "registerSchemaBundle",
+	sourceEditors: "registerSourceEditor"
+};
+/** Registers at once, and again for each project until disposed. Kinds that the GUI lacks are left out. */
+function startRegistration(scratch, runtime, definitions) {
+	const { gui = {} } = scratch || {};
+	const api = gui.blockEditors;
+	if (!api || api.apiVersion !== 1) return void 0;
+	const kinds = Object.keys(methods).filter((kind) => definitions[kind] && typeof api[methods[kind]] === "function");
+	if (!kinds.length) return void 0;
+	const events = runtime || {};
+	const removers = [];
+	let registered = false;
+	let disposed = false;
+	let between = false;
+	const release = () => {
+		registered = false;
+		for (const remove of removers.splice(0).reverse()) remove();
+	};
+	const read = () => kinds.map((kind) => [methods[kind], definitions[kind]()]);
+	const add = (groups) => {
+		registered = true;
+		try {
+			for (const [method, group] of groups) for (const definition of group) {
+				const remove = api[method](definition);
+				if (typeof remove !== "function") throw new TypeError("Invalid block editor registration disposer.");
+				removers.push(remove);
+			}
+		} catch (error) {
+			release();
+			throw error;
+		}
+	};
+	const register = () => {
+		if (!disposed && !registered) add(read());
+	};
+	const refresh = () => {
+		if (disposed || between) return;
+		const groups = read();
+		release();
+		add(groups);
+	};
+	const restore = () => {
+		between = false;
+		try {
+			register();
+		} catch (error) {
+			console.error("Block editors were not registered again:", error);
+		}
+	};
+	const suspend = () => {
+		between = true;
+		release();
+	};
+	const dispose = () => {
+		if (disposed) return;
+		disposed = true;
+		if (events.off) {
+			events.off("RUNTIME_DISPOSED", suspend);
+			events.off("PROJECT_LOADED", restore);
+		}
+		release();
+	};
+	try {
+		register();
+		if (events.on) {
+			events.on("RUNTIME_DISPOSED", suspend);
+			events.on("PROJECT_LOADED", restore);
+		}
+	} catch (error) {
+		dispose();
+		throw error;
+	}
+	return {
+		register,
+		refresh,
+		betweenProjects: () => between,
+		dispose
+	};
+}
+/**
+* Registers fixed-input, JSON argument and source editors together, and again for each project,
+* until disposed. An extension that does this itself must stop, or its editors are registered
+* twice. Returns `undefined` when the GUI has none of the given kinds.
+*/
+function registerBlockEditors(scratch, runtime, definitions) {
+	const registration = startRegistration(scratch, runtime, definitions);
+	return registration && {
+		refresh: registration.refresh,
+		dispose: registration.dispose
+	};
+}
+/**
+* Registers `definitions` again for each project, until disposed. An extension that does this itself
+* must stop, or its editors are registered twice. Returns `undefined` without GUI support.
+*/
+function registerFixedInputDefinitions(scratch, runtime, definitions) {
+	const registration = startRegistration(scratch, runtime, { fixedInputs: () => definitions });
+	return registration && registration.dispose;
+}
 function canonicalBundle(ownerId, contractId, document, ownerSource) {
 	const source = {
 		repository: ownerId,
@@ -111,61 +304,10 @@ function sourceBinding(argument, bundle, read, check = read, format = "json", ui
 		}
 	};
 }
-/**
-* The optional capability keeps legacy hosts and the startup flag safely inactive.
-* Every project load disposes the runtime, which releases the registrations, but the extension
-* stays loaded for the next project, so they are registered again once that project has loaded.
-* Only the returned owner dispose is final.
-*/
+/** Registers the editors again for each project, until the returned owner dispose is called. */
 function registerSourceEditors(scratch, definitions) {
-	const host = scratch;
-	const api = host.gui?.blockEditors;
-	if (api?.apiVersion !== 1 || typeof api.registerSourceEditor !== "function") return () => {};
-	const runtime = host.vm?.runtime;
-	const removers = [];
-	let active = true;
-	let released = false;
-	const release = () => {
-		for (const remove of removers.splice(0).reverse()) remove();
-	};
-	const register = () => {
-		try {
-			for (const definition of definitions) removers.push(api.registerSourceEditor.call(api, definition));
-		} catch (error) {
-			release();
-			throw error;
-		}
-	};
-	const releaseForProjectLoad = () => {
-		if (!active || released) return;
-		released = true;
-		release();
-	};
-	const restoreAfterProjectLoad = () => {
-		if (!active || !released) return;
-		try {
-			register();
-			released = false;
-		} catch (error) {
-			console.error("Source editors were not registered again:", error);
-		}
-	};
-	const dispose = () => {
-		if (!active) return;
-		active = false;
-		runtime?.off?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.off?.("PROJECT_LOADED", restoreAfterProjectLoad);
-		release();
-	};
-	try {
-		register();
-		runtime?.on?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.on?.("PROJECT_LOADED", restoreAfterProjectLoad);
-	} catch (error) {
-		dispose();
-		throw error;
-	}
-	return dispose;
+	const runtime = scratch.vm?.runtime;
+	return (definitions.length ? registerBlockEditors(scratch, runtime, { sourceEditors: () => definitions }) : void 0)?.dispose ?? (() => {});
 }
 var source$1 = {
 	repository: "https://github.com/kubohiroya/turbowarp-extension-data-editor",
@@ -196,35 +338,6 @@ var jsonValueSchemaBundle = Object.freeze({
 		generationSources: []
 	}
 });
-var numberToken = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u;
-var invalidNumber = Object.freeze({
-	kind: "invalid",
-	code: "fixed-number-input-invalid"
-});
-/**
-* Parse a NEW numeric draft according to NP-finite-new-input-v1.
-* Never apply this to opening/no-op raw values or use it as an owner validator.
-* Keep the validated token so negative zero, precision and exponent spelling survive.
-*/
-function parseFixedNumberInput(input) {
-	if (typeof input === "number") {
-		if (!Number.isFinite(input)) return invalidNumber;
-		return Object.freeze({
-			kind: "valid",
-			token: Object.is(input, -0) ? "-0" : String(input),
-			value: input
-		});
-	}
-	if (typeof input !== "string") return invalidNumber;
-	const token = input.trim();
-	if (!numberToken.test(token)) return invalidNumber;
-	const value = Number(token);
-	return Number.isFinite(value) ? Object.freeze({
-		kind: "valid",
-		token,
-		value
-	}) : invalidNumber;
-}
 /**
 * Creates a JSON scanner on the given text.
 * If ignoreTrivia is set, whitespaces or comments are ignored.
@@ -1293,158 +1406,6 @@ var sourceEditorDefinitions = [
 		settings: null
 	})
 }));
-/** Reads a saved number. Spellings such as `001` are projections only; blank and nonfinite text throws. */
-function readFixedNumber(value) {
-	if (typeof value !== "string" && typeof value !== "number" || typeof value === "string" && value.trim() === "") throw new TypeError("Invalid numeric projection.");
-	const number = Number(value);
-	if (!Number.isFinite(number)) throw new TypeError("Invalid numeric projection.");
-	return number;
-}
-var validateCandidate = ({ argument, validate }, accepts) => (candidate, _context, snapshot) => {
-	try {
-		if (accepts(candidate) && (!validate || validate(candidate, snapshot))) return [];
-	} catch (_a) {}
-	return [{
-		path: argument,
-		message: "Check this value before saving."
-	}];
-};
-var labelled = ({ label }) => label === void 0 ? {} : { label };
-/** A number input: old spellings are shown, and only a strict new number is written. */
-function fixedNumberBinding(options) {
-	return {
-		argument: options.argument,
-		schemaBundle: options.schemaBundle,
-		control: {
-			kind: "number",
-			...labelled(options)
-		},
-		read: readFixedNumber,
-		encode(value) {
-			const parsed = parseFixedNumberInput(value);
-			if (parsed.kind !== "valid") throw new TypeError("Invalid new number.");
-			return parsed.token;
-		},
-		validateCandidate: validateCandidate(options, (candidate) => {
-			readFixedNumber(candidate);
-			return true;
-		})
-	};
-}
-/** A closed list of values. An unknown saved value is shown as it is until a choice replaces it. */
-function fixedChoiceBinding(options) {
-	const { choices, normalize = (value) => value } = options;
-	const known = (value) => choices.some((choice) => choice.value === value);
-	return {
-		argument: options.argument,
-		schemaBundle: options.schemaBundle,
-		control: {
-			kind: "enum",
-			...labelled(options),
-			choices
-		},
-		read(value) {
-			if (typeof value !== "string") throw new TypeError("Invalid string projection.");
-			const choice = normalize(value);
-			return known(choice) ? choice : value;
-		},
-		encode(value) {
-			if (typeof value !== "string" || !known(value)) throw new TypeError("Invalid new enum value.");
-			return value;
-		},
-		validateCandidate: validateCandidate(options, known)
-	};
-}
-var methods = {
-	fixedInputs: "registerFixedInputEditor",
-	schemaBundles: "registerSchemaBundle",
-	sourceEditors: "registerSourceEditor"
-};
-/** Registers at once, and again for each project until disposed. Kinds that the GUI lacks are left out. */
-function startRegistration(scratch, runtime, definitions) {
-	const { gui = {} } = scratch || {};
-	const api = gui.blockEditors;
-	if (!api || api.apiVersion !== 1) return void 0;
-	const kinds = Object.keys(methods).filter((kind) => definitions[kind] && typeof api[methods[kind]] === "function");
-	if (!kinds.length) return void 0;
-	const events = runtime || {};
-	const removers = [];
-	let registered = false;
-	let disposed = false;
-	let between = false;
-	const release = () => {
-		registered = false;
-		for (const remove of removers.splice(0).reverse()) remove();
-	};
-	const read = () => kinds.map((kind) => [methods[kind], definitions[kind]()]);
-	const add = (groups) => {
-		registered = true;
-		try {
-			for (const [method, group] of groups) for (const definition of group) {
-				const remove = api[method](definition);
-				if (typeof remove !== "function") throw new TypeError("Invalid block editor registration disposer.");
-				removers.push(remove);
-			}
-		} catch (error) {
-			release();
-			throw error;
-		}
-	};
-	const register = () => {
-		if (!disposed && !registered) add(read());
-	};
-	const refresh = () => {
-		if (disposed || between) return;
-		const groups = read();
-		release();
-		add(groups);
-	};
-	const restore = () => {
-		between = false;
-		try {
-			register();
-		} catch (error) {
-			console.error("Block editors were not registered again:", error);
-		}
-	};
-	const suspend = () => {
-		between = true;
-		release();
-	};
-	const dispose = () => {
-		if (disposed) return;
-		disposed = true;
-		if (events.off) {
-			events.off("RUNTIME_DISPOSED", suspend);
-			events.off("PROJECT_LOADED", restore);
-		}
-		release();
-	};
-	try {
-		register();
-		if (events.on) {
-			events.on("RUNTIME_DISPOSED", suspend);
-			events.on("PROJECT_LOADED", restore);
-		}
-	} catch (error) {
-		dispose();
-		throw error;
-	}
-	return {
-		register,
-		refresh,
-		betweenProjects: () => between,
-		dispose
-	};
-}
-/**
-* Registers `definitions` again for each project, until disposed. An extension that does this itself
-* must stop, or its editors are registered twice. Returns `undefined` without GUI support.
-*/
-function registerFixedInputDefinitions(scratch, runtime, definitions) {
-	const registration = startRegistration(scratch, runtime, { fixedInputs: () => definitions });
-	return registration && registration.dispose;
-}
 var block_definitions_default = {
 	extensionName: "Structured Data",
 	menus: { "documentTreePositions": {
