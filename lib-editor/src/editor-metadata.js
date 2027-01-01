@@ -1293,11 +1293,80 @@ var sourceEditorDefinitions = [
 		settings: null
 	})
 }));
-/** Registers at once, and again for each project until disposed. */
+/** Reads a saved number. Spellings such as `001` are projections only; blank and nonfinite text throws. */
+function readFixedNumber(value) {
+	if (typeof value !== "string" && typeof value !== "number" || typeof value === "string" && value.trim() === "") throw new TypeError("Invalid numeric projection.");
+	const number = Number(value);
+	if (!Number.isFinite(number)) throw new TypeError("Invalid numeric projection.");
+	return number;
+}
+var validateCandidate = ({ argument, validate }, accepts) => (candidate, _context, snapshot) => {
+	try {
+		if (accepts(candidate) && (!validate || validate(candidate, snapshot))) return [];
+	} catch (_a) {}
+	return [{
+		path: argument,
+		message: "Check this value before saving."
+	}];
+};
+var labelled = ({ label }) => label === void 0 ? {} : { label };
+/** A number input: old spellings are shown, and only a strict new number is written. */
+function fixedNumberBinding(options) {
+	return {
+		argument: options.argument,
+		schemaBundle: options.schemaBundle,
+		control: {
+			kind: "number",
+			...labelled(options)
+		},
+		read: readFixedNumber,
+		encode(value) {
+			const parsed = parseFixedNumberInput(value);
+			if (parsed.kind !== "valid") throw new TypeError("Invalid new number.");
+			return parsed.token;
+		},
+		validateCandidate: validateCandidate(options, (candidate) => {
+			readFixedNumber(candidate);
+			return true;
+		})
+	};
+}
+/** A closed list of values. An unknown saved value is shown as it is until a choice replaces it. */
+function fixedChoiceBinding(options) {
+	const { choices, normalize = (value) => value } = options;
+	const known = (value) => choices.some((choice) => choice.value === value);
+	return {
+		argument: options.argument,
+		schemaBundle: options.schemaBundle,
+		control: {
+			kind: "enum",
+			...labelled(options),
+			choices
+		},
+		read(value) {
+			if (typeof value !== "string") throw new TypeError("Invalid string projection.");
+			const choice = normalize(value);
+			return known(choice) ? choice : value;
+		},
+		encode(value) {
+			if (typeof value !== "string" || !known(value)) throw new TypeError("Invalid new enum value.");
+			return value;
+		},
+		validateCandidate: validateCandidate(options, known)
+	};
+}
+var methods = {
+	fixedInputs: "registerFixedInputEditor",
+	schemaBundles: "registerSchemaBundle",
+	sourceEditors: "registerSourceEditor"
+};
+/** Registers at once, and again for each project until disposed. Kinds that the GUI lacks are left out. */
 function startRegistration(scratch, runtime, definitions) {
 	const { gui = {} } = scratch || {};
 	const api = gui.blockEditors;
-	if (!api || api.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function") return void 0;
+	if (!api || api.apiVersion !== 1) return void 0;
+	const kinds = Object.keys(methods).filter((kind) => definitions[kind] && typeof api[methods[kind]] === "function");
+	if (!kinds.length) return void 0;
 	const events = runtime || {};
 	const removers = [];
 	let registered = false;
@@ -1307,13 +1376,13 @@ function startRegistration(scratch, runtime, definitions) {
 		registered = false;
 		for (const remove of removers.splice(0).reverse()) remove();
 	};
-	const register = () => {
-		if (disposed || registered) return;
+	const read = () => kinds.map((kind) => [methods[kind], definitions[kind]()]);
+	const add = (groups) => {
 		registered = true;
 		try {
-			for (const definition of definitions) {
-				const remove = api.registerFixedInputEditor(definition);
-				if (typeof remove !== "function") throw new TypeError("Invalid fixed input registration disposer.");
+			for (const [method, group] of groups) for (const definition of group) {
+				const remove = api[method](definition);
+				if (typeof remove !== "function") throw new TypeError("Invalid block editor registration disposer.");
 				removers.push(remove);
 			}
 		} catch (error) {
@@ -1321,12 +1390,21 @@ function startRegistration(scratch, runtime, definitions) {
 			throw error;
 		}
 	};
+	const register = () => {
+		if (!disposed && !registered) add(read());
+	};
+	const refresh = () => {
+		if (disposed || between) return;
+		const groups = read();
+		release();
+		add(groups);
+	};
 	const restore = () => {
 		between = false;
 		try {
 			register();
 		} catch (error) {
-			console.error("Fixed input editors were not registered again:", error);
+			console.error("Block editors were not registered again:", error);
 		}
 	};
 	const suspend = () => {
@@ -1354,6 +1432,7 @@ function startRegistration(scratch, runtime, definitions) {
 	}
 	return {
 		register,
+		refresh,
 		betweenProjects: () => between,
 		dispose
 	};
@@ -1363,7 +1442,7 @@ function startRegistration(scratch, runtime, definitions) {
 * must stop, or its editors are registered twice. Returns `undefined` without GUI support.
 */
 function registerFixedInputDefinitions(scratch, runtime, definitions) {
-	const registration = startRegistration(scratch, runtime, definitions);
+	const registration = startRegistration(scratch, runtime, { fixedInputs: () => definitions });
 	return registration && registration.dispose;
 }
 var block_definitions_default = {
@@ -2471,59 +2550,22 @@ var failureModeSchemaBundle = {
 		}]
 	}
 };
-var maximumBinding = {
+var maximumBinding = fixedNumberBinding({
 	argument: "MAX",
 	schemaBundle: fixedInputSchemaBundle,
-	control: {
-		kind: "number",
-		label: "MAX"
-	},
-	read(value) {
-		if (typeof value !== "string" && typeof value !== "number") throw new TypeError("Expected a literal maximum.");
-		if (typeof value === "string" && value.trim() === "") throw new TypeError("Blank maximum stays readonly.");
-		const number = Number(value);
-		if (!Number.isFinite(number)) throw new TypeError("Maximum must be finite.");
-		return number;
-	},
-	encode(value) {
-		const parsed = parseFixedNumberInput(value);
-		if (parsed.kind !== "valid") throw new TypeError("Expected a finite numeric token.");
-		return parsed.token;
-	},
-	validateCandidate(value) {
-		const parsed = parseFixedNumberInput(value);
-		return parsed.kind === "valid" && Number.isSafeInteger(parsed.value) && parsed.value >= 1 ? [] : [{
-			path: "/inputs/MAX",
-			message: "Maximum must be an integer of 1 or more."
-		}];
-	}
-};
+	label: "MAX",
+	validate: (value) => Number.isSafeInteger(Number(value)) && Number(value) >= 1
+});
 /** Labels follow the editor's language; the saved values do not. */
-var failureModeBinding = (translate) => ({
+var failureModeBinding = (translate) => fixedChoiceBinding({
 	argument: FAILURE_ARGUMENT,
 	schemaBundle: failureModeSchemaBundle,
-	control: {
-		kind: "enum",
-		label: translate("When it fails"),
-		choices: FAILURE_MODES.map((value) => ({
-			value,
-			label: translate(failureModeText[value])
-		}))
-	},
-	read(value) {
-		if (typeof value !== "string") throw new TypeError("Expected a failure mode.");
-		return value;
-	},
-	encode(value) {
-		if (!isFailureMode(value)) throw new TypeError("Unsupported failure mode.");
-		return value;
-	},
-	validateCandidate: (value) => isFailureMode(value) ? [] : [{
-		path: `/inputs/${FAILURE_ARGUMENT}`,
-		message: "Unsupported failure mode."
-	}]
+	label: translate("When it fails"),
+	choices: FAILURE_MODES.map((value) => ({
+		value,
+		label: translate(failureModeText[value])
+	}))
 });
-var isFailureMode = (value) => FAILURE_MODES.includes(value);
 var validationContext = () => ({
 	consumerId: extensionConfig.id,
 	nowMs: Date.now(),
