@@ -4,10 +4,5 @@ export declare function canonicalBundle(ownerId: string, contractId: string, doc
     symbol: string;
 }): SchemaBundle;
 export declare function sourceBinding(argument: string, bundle: SchemaBundle, read: (source: string) => unknown, check?: (source: string) => unknown, format?: 'json' | 'yaml', uiSchema?: SourceBinding['variants'][number]['uiSchema']): SourceBinding;
-/**
- * The optional capability keeps legacy hosts and the startup flag safely inactive.
- * Every project load disposes the runtime, which releases the registrations, but the extension
- * stays loaded for the next project, so they are registered again once that project has loaded.
- * Only the returned owner dispose is final.
- */
+/** Registers the editors again for each project, until the returned owner dispose is called. */
 export declare function registerSourceEditors(scratch: unknown, definitions: readonly SourceEditorOptions[]): () => void;

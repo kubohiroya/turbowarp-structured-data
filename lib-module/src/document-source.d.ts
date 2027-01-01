@@ -1,4 +1,5 @@
 import type { SourceDocumentReference, SourceDocumentRegistry } from '@kubohiroya/turbowarp-document-data/composition';
+import { type RuntimeEvents } from '@kubohiroya/turbowarp-runtime-adapter/extension';
 import { type JsonValue } from './core.js';
 import { type SchemaEntry, type SchemaReference } from './schema.js';
 export interface SourceProjection {
@@ -6,10 +7,6 @@ export interface SourceProjection {
     readonly filename: string;
     readonly format: 'json' | 'yaml';
     readonly value: JsonValue;
-}
-interface RuntimeEvents {
-    on(event: string, listener: () => void): void;
-    off?(event: string, listener: () => void): void;
 }
 export interface SourceProjectionOptions {
     readonly documents: SourceDocumentRegistry;
@@ -35,4 +32,3 @@ export declare function createReadonlySchemaResolver(lookup: (reference: SchemaR
         document: JsonValue;
     }>;
 }>;
-export {};

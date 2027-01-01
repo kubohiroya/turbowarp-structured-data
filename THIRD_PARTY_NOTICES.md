@@ -18,6 +18,13 @@ Licensed under the Mozilla Public License 2.0. Canonical source:
 <https://github.com/kubohiroya/turbowarp-extension-data-editor>.
 The editor engine, Ajv and React/RJSF are excluded from the playback and metadata bundles.
 
+## @kubohiroya/turbowarp-runtime-adapter
+
+Copyright Hiroya Kubo
+
+Licensed under the Mozilla Public License 2.0. The canonical source and package are available at
+<https://github.com/kubohiroya/turbowarp-runtime-adapter>.
+
 ## yaml
 
 Copyright Eemeli Aro <eemeli@gmail.com>

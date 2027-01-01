@@ -1,3 +1,4 @@
+import {registerBlockEditors} from '@kubohiroya/turbowarp-extension-data-editor';
 import type {SchemaBundle, SchemaDocument, SchemaJsonValue, SourceBinding, SourceEditorOptions} from '@kubohiroya/turbowarp-extension-data-editor/schema';
 
 export function canonicalBundle(ownerId: string, contractId: string, document: SchemaDocument, ownerSource: {path: string; symbol: string}): SchemaBundle {
@@ -38,53 +39,9 @@ export function sourceBinding(argument: string, bundle: SchemaBundle,
   };
 }
 
-/**
- * The optional capability keeps legacy hosts and the startup flag safely inactive.
- * Every project load disposes the runtime, which releases the registrations, but the extension
- * stays loaded for the next project, so they are registered again once that project has loaded.
- * Only the returned owner dispose is final.
- */
+/** Registers the editors again for each project, until the returned owner dispose is called. */
 export function registerSourceEditors(scratch: unknown, definitions: readonly SourceEditorOptions[]): () => void {
-  const host = scratch as {gui?: {blockEditors?: {apiVersion?: number; registerSourceEditor?: (options: SourceEditorOptions) => () => void}};
-    vm?: {runtime?: {on?: (event: string, listener: () => void) => void; off?: (event: string, listener: () => void) => void}}};
-  const api = host.gui?.blockEditors;
-  if (api?.apiVersion !== 1 || typeof api.registerSourceEditor !== 'function') return () => {};
-  const runtime = host.vm?.runtime;
-  const removers: (() => void)[] = [];
-  let active = true;
-  let released = false;
-  const release = () => {for (const remove of removers.splice(0).reverse()) remove();};
-  const register = () => {
-    try {
-      for (const definition of definitions) removers.push(api.registerSourceEditor!.call(api, definition));
-    } catch (error) {release(); throw error;}
-  };
-  const releaseForProjectLoad = () => {
-    if (!active || released) return;
-    released = true;
-    release();
-  };
-  const restoreAfterProjectLoad = () => {
-    if (!active || !released) return;
-    try {
-      register();
-      released = false;
-    } catch (error) {
-      // The VM emits PROJECT_LOADED while it loads the project, so throwing here would fail that load.
-      console.error('Source editors were not registered again:', error);
-    }
-  };
-  const dispose = () => {
-    if (!active) return;
-    active = false;
-    runtime?.off?.('RUNTIME_DISPOSED', releaseForProjectLoad);
-    runtime?.off?.('PROJECT_LOADED', restoreAfterProjectLoad);
-    release();
-  };
-  try {
-    register();
-    runtime?.on?.('RUNTIME_DISPOSED', releaseForProjectLoad);
-    runtime?.on?.('PROJECT_LOADED', restoreAfterProjectLoad);
-  } catch (error) {dispose(); throw error;}
-  return dispose;
+  const runtime = (scratch as {vm?: {runtime?: unknown}}).vm?.runtime;
+  return (definitions.length ? registerBlockEditors(scratch, runtime, {sourceEditors: () => definitions}) : undefined)
+    ?.dispose ?? (() => {});
 }

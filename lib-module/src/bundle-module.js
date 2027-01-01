@@ -1,3 +1,4 @@
+import { isJapanese, listen, moduleMetadata } from "@kubohiroya/turbowarp-runtime-adapter/extension";
 import { PARSE_LIMITS, parseValue, serializeValue } from "@kubohiroya/turbowarp-yaml-json/codec";
 import { validateAgainstSchema, validateSchemaDefinition } from "@kubohiroya/turbowarp-named-functions/composition";
 import { documentTreeErrorCodes, getDocumentTreeRegistry } from "@kubohiroya/turbowarp-document-data/composition";
@@ -652,18 +653,17 @@ function createDocumentSourceProjection({ documents, runtime, publish }) {
 		values = /* @__PURE__ */ new WeakMap();
 		generation++;
 	};
-	const stop = () => clear();
 	const close = () => {
 		if (disposed) return;
 		disposed = true;
 		clear();
-		runtime?.off?.("PROJECT_STOP_ALL", stop);
-		runtime?.off?.("RUNTIME_DISPOSED", stop);
-		runtime?.off?.("PROJECT_LOADED", stop);
+		stopListening();
 	};
-	runtime?.on("PROJECT_STOP_ALL", stop);
-	runtime?.on("RUNTIME_DISPOSED", stop);
-	runtime?.on("PROJECT_LOADED", stop);
+	const stopListening = listen(runtime, {
+		PROJECT_STOP_ALL: clear,
+		RUNTIME_DISPOSED: clear,
+		PROJECT_LOADED: clear
+	});
 	return Object.freeze({
 		project(target, name, reference) {
 			if (disposed) throw new StructuredDataError("DATA_NOT_FOUND", "The source projection session has ended.");
@@ -1021,6 +1021,18 @@ function startRegistration(scratch, runtime, definitions) {
 		refresh,
 		betweenProjects: () => between,
 		dispose
+	};
+}
+/**
+* Registers fixed-input, JSON argument and source editors together, and again for each project,
+* until disposed. An extension that does this itself must stop, or its editors are registered
+* twice. Returns `undefined` when the GUI has none of the given kinds.
+*/
+function registerBlockEditors(scratch, runtime, definitions) {
+	const registration = startRegistration(scratch, runtime, definitions);
+	return registration && {
+		refresh: registration.refresh,
+		dispose: registration.dispose
 	};
 }
 /**
@@ -2324,61 +2336,10 @@ function sourceBinding(argument, bundle, read, check = read, format = "json", ui
 		}
 	};
 }
-/**
-* The optional capability keeps legacy hosts and the startup flag safely inactive.
-* Every project load disposes the runtime, which releases the registrations, but the extension
-* stays loaded for the next project, so they are registered again once that project has loaded.
-* Only the returned owner dispose is final.
-*/
+/** Registers the editors again for each project, until the returned owner dispose is called. */
 function registerSourceEditors(scratch, definitions) {
-	const host = scratch;
-	const api = host.gui?.blockEditors;
-	if (api?.apiVersion !== 1 || typeof api.registerSourceEditor !== "function") return () => {};
-	const runtime = host.vm?.runtime;
-	const removers = [];
-	let active = true;
-	let released = false;
-	const release = () => {
-		for (const remove of removers.splice(0).reverse()) remove();
-	};
-	const register = () => {
-		try {
-			for (const definition of definitions) removers.push(api.registerSourceEditor.call(api, definition));
-		} catch (error) {
-			release();
-			throw error;
-		}
-	};
-	const releaseForProjectLoad = () => {
-		if (!active || released) return;
-		released = true;
-		release();
-	};
-	const restoreAfterProjectLoad = () => {
-		if (!active || !released) return;
-		try {
-			register();
-			released = false;
-		} catch (error) {
-			console.error("Source editors were not registered again:", error);
-		}
-	};
-	const dispose = () => {
-		if (!active) return;
-		active = false;
-		runtime?.off?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.off?.("PROJECT_LOADED", restoreAfterProjectLoad);
-		release();
-	};
-	try {
-		register();
-		runtime?.on?.("RUNTIME_DISPOSED", releaseForProjectLoad);
-		runtime?.on?.("PROJECT_LOADED", restoreAfterProjectLoad);
-	} catch (error) {
-		dispose();
-		throw error;
-	}
-	return dispose;
+	const runtime = scratch.vm?.runtime;
+	return (definitions.length ? registerBlockEditors(scratch, runtime, { sourceEditors: () => definitions }) : void 0)?.dispose ?? (() => {});
 }
 var source = {
 	repository: "https://github.com/kubohiroya/turbowarp-extension-data-editor",
@@ -2641,10 +2602,6 @@ var japanese = {
 	schemaOf: "[NAME] の Schema",
 	lastError: "直前の構造化データのエラー"
 };
-/** Whether the editor shows Japanese. Read on every call, because the language can change. */
-function isJapanese(translate) {
-	return /^ja(?:-|$)/iu.test(translate.language ?? "");
-}
 var blockDefinitions = block_definitions_default.blocks;
 var menuDefinitions = block_definitions_default.menus;
 var FAILURE_OPCODES = new Set(blockDefinitions.filter(({ opcode }) => canFail(opcode)).map(({ opcode }) => `${extensionConfig.id}_${opcode}`));
@@ -2790,7 +2747,7 @@ var StructuredDataExtension = class {
 	failureText(text) {
 		const { translate } = this.scratch;
 		if (!translate) return text;
-		return (isJapanese(translate) ? failureJapanese[text] : void 0) ?? translate(text);
+		return (isJapanese(this.scratch) ? failureJapanese[text] : void 0) ?? translate(text);
 	}
 	addMissingFailureModes() {
 		addMissingFailureModes(this.scratch.vm?.runtime?.targets ?? [], FAILURE_OPCODES, this.failureModesChecked);
@@ -3239,7 +3196,7 @@ var StructuredDataExtension = class {
 			opcode: block.opcode,
 			func: blockMethod(block.opcode),
 			blockType: this.scratch.BlockType[block.blockType],
-			text: ((isJapanese(this.scratch.translate) ? japanese[block.opcode] : void 0) ?? this.scratch.translate(block.text)) + (failing ? ` [${FAILURE_ARGUMENT}]` : ""),
+			text: ((isJapanese(this.scratch) ? japanese[block.opcode] : void 0) ?? this.scratch.translate(block.text)) + (failing ? ` [${FAILURE_ARGUMENT}]` : ""),
 			...failing && this.hidesDefaultFailureMode && !SOURCE_EDITOR_OPCODES.has(block.opcode) ? { extensions: [HIDE_DEFAULT_EXTENSION] } : {},
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => [name, {
 				type: this.scratch.ArgumentType[argument.type],
@@ -3254,11 +3211,7 @@ var StructuredDataExtension = class {
 	}
 };
 /** Static contract: importing this entry never creates or registers an extension. */
-var bundleModuleMetadata = Object.freeze({
-	formatVersion: 1,
-	id: extensionConfig.id,
-	unsandboxed: extensionConfig.unsandboxed ? "required" : "not-needed"
-});
+var bundleModuleMetadata = moduleMetadata(extensionConfig);
 /** The caller supplies the member host and owns registration and lifetime. */
 function createExtension(scratch) {
 	return new StructuredDataExtension(scratch);
