@@ -1,4 +1,4 @@
-import {deepStrictEqual, ok} from 'node:assert/strict';
+import {ok} from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {mkdtemp, mkdir, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -32,13 +32,16 @@ export async function checkDistributionArchives(root: string) {
     assertSameDistribution(expected.files, (await readDistribution(releaseRoot)).files);
     for (const file of ['THIRD_PARTY_NOTICES.md', 'dist/structured-data.startup-flags.js']) {
       const source = await readFile(path.join(root, file));
-      deepStrictEqual(await readFile(path.join(npmRoot, 'package', file)), source);
-      deepStrictEqual(await readFile(path.join(releaseRoot, file)), source);
+      // Not deepStrictEqual: on a mismatch it describes every byte, which takes minutes for a real bundle.
+      ok((await readFile(path.join(npmRoot, 'package', file))).equals(source), `npm file differs: ${file}`);
+      ok((await readFile(path.join(releaseRoot, file))).equals(source), `Release file differs: ${file}`);
     }
-    deepStrictEqual(await readFile(path.join(releaseRoot, 'structured-data.startup-flags.js')),
-      await readFile(path.join(root, 'dist/structured-data.startup-flags.js')));
-    deepStrictEqual(await readFile(path.join(releaseRoot, expected.descriptor.bundle.file)),
-      expected.files.get(`dist/${expected.descriptor.bundle.file}`), 'Legacy ZIP entry must match the bundle');
+    const legacyStartupFlags = await readFile(path.join(releaseRoot, 'structured-data.startup-flags.js'));
+    ok(legacyStartupFlags.equals(await readFile(path.join(root, 'dist/structured-data.startup-flags.js'))),
+      'Legacy ZIP startup-flags entry must match the bundle');
+    const legacyEntry = await readFile(path.join(releaseRoot, expected.descriptor.bundle.file));
+    ok(legacyEntry.equals(expected.files.get(`dist/${expected.descriptor.bundle.file}`)!),
+      'Legacy ZIP entry must match the bundle');
   } finally {
     await rm(temporary, {recursive: true, force: true});
   }
