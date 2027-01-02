@@ -192,8 +192,8 @@ importers:
         specifier: '>=0.24.2 <0.33.0'
         version: 0.32.0
       '@kubohiroya/turbowarp-runtime-adapter':
-        specifier: ^0.7.2
-        version: 0.7.2
+        specifier: ^0.8.0
+        version: 0.8.1
       '@kubohiroya/turbowarp-yaml-json':
         specifier: ^0.12.5 || ^0.13.0 || ^0.14.0
         version: 0.14.0
@@ -355,6 +355,10 @@ packages:
 
   '@kubohiroya/turbowarp-runtime-adapter@0.7.2':
     resolution: {integrity: sha512-8jaiz7Pkz5WXWspd6VgNKF8+xF3WxFRFF0z4yHlARQIo88FY9jaepIvFxYWmFRmXIMKPUdSg/RuCtDJDDaOiNw==}
+    engines: {node: ^22.18.0 || >=24}
+
+  '@kubohiroya/turbowarp-runtime-adapter@0.8.1':
+    resolution: {integrity: sha512-JEsJ9DapmIuTQ//f0pw8CQl6yIdd0Oq2NFgy99d6UClPNj/siRsxoBvDT5coQd7QFzjgAu/LzIxAlOJOtpDhoA==}
     engines: {node: ^22.18.0 || >=24}
 
   '@kubohiroya/turbowarp-yaml-json@0.13.0':
@@ -1522,6 +1526,8 @@ snapshots:
       '@kubohiroya/turbowarp-runtime-adapter': 0.7.2
 
   '@kubohiroya/turbowarp-runtime-adapter@0.7.2': {}
+
+  '@kubohiroya/turbowarp-runtime-adapter@0.8.1': {}
 
   '@kubohiroya/turbowarp-yaml-json@0.13.0':
     dependencies:
