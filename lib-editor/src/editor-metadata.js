@@ -206,7 +206,37 @@ function registerFixedInputDefinitions(scratch, runtime, definitions) {
 	const registration = startRegistration(scratch, runtime, { fixedInputs: () => definitions });
 	return registration && registration.dispose;
 }
-function canonicalBundle(ownerId, contractId, document, ownerSource) {
+var source$1 = {
+	repository: "https://github.com/kubohiroya/turbowarp-extension-data-editor",
+	path: "src/json-value.ts",
+	symbol: "jsonValueSchema"
+};
+var jsonValueSchemaBundle = Object.freeze({
+	identity: {
+		ownerId: "@kubohiroya/turbowarp-extension-data-editor",
+		contractId: "json-value",
+		revision: "1",
+		variantId: "json-value"
+	},
+	dialect: "2020-12",
+	root: {
+		retrievalUri: "https://kubohiroya.github.io/turbowarp-extension-data-editor/schemas/json-value",
+		document: true,
+		artifact: {
+			role: "canonical-schema",
+			source: source$1
+		}
+	},
+	resources: [],
+	provenance: {
+		canonicalSources: [source$1],
+		generatedFiles: [],
+		referenceSchemas: [],
+		generationSources: []
+	}
+});
+/** Describes a 2020-12 schema that an extension keeps in `schemas/`. */
+function extensionSchemaBundle({ ownerId, contractId, document, ownerSource }) {
 	const source = {
 		repository: ownerId,
 		path: `schemas/${contractId}.schema.json`
@@ -220,7 +250,7 @@ function canonicalBundle(ownerId, contractId, document, ownerSource) {
 		},
 		dialect: "2020-12",
 		root: {
-			retrievalUri: `https://kubohiroya.github.io/${ownerId}/schemas/${contractId}.schema.json`,
+			retrievalUri: `https://kubohiroya.github.io/${ownerId}/${source.path}`,
 			document,
 			artifact: {
 				role: "canonical-schema",
@@ -238,6 +268,14 @@ function canonicalBundle(ownerId, contractId, document, ownerSource) {
 			generationSources: []
 		}
 	};
+}
+function canonicalBundle(ownerId, contractId, document, ownerSource) {
+	return extensionSchemaBundle({
+		ownerId,
+		contractId,
+		document,
+		ownerSource
+	});
 }
 function sourceBinding(argument, bundle, read, check = read, format = "json", uiSchema) {
 	return {
@@ -312,35 +350,6 @@ function registerSourceEditors(scratch, definitions) {
 	const runtime = scratch.vm?.runtime;
 	return (definitions.length ? registerBlockEditors(scratch, runtime, { sourceEditors: () => definitions }) : void 0)?.dispose ?? (() => {});
 }
-var source$1 = {
-	repository: "https://github.com/kubohiroya/turbowarp-extension-data-editor",
-	path: "src/json-value.ts",
-	symbol: "jsonValueSchema"
-};
-var jsonValueSchemaBundle = Object.freeze({
-	identity: {
-		ownerId: "@kubohiroya/turbowarp-extension-data-editor",
-		contractId: "json-value",
-		revision: "1",
-		variantId: "json-value"
-	},
-	dialect: "2020-12",
-	root: {
-		retrievalUri: "https://kubohiroya.github.io/turbowarp-extension-data-editor/schemas/json-value",
-		document: true,
-		artifact: {
-			role: "canonical-schema",
-			source: source$1
-		}
-	},
-	resources: [],
-	provenance: {
-		canonicalSources: [source$1],
-		generatedFiles: [],
-		referenceSchemas: [],
-		generationSources: []
-	}
-});
 /**
 * Creates a JSON scanner on the given text.
 * If ignoreTrivia is set, whitespaces or comments are ignored.
