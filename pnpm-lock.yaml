@@ -202,8 +202,8 @@ importers:
         specifier: ^9.39.5
         version: 9.39.5
       '@kubohiroya/turbowarp-extension-data-editor':
-        specifier: ^0.13.10
-        version: 0.13.10(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        specifier: ^0.13.11
+        version: 0.13.11(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@kubohiroya/turbowarp-extension-manifest':
         specifier: ^0.10.0
         version: 0.10.0
@@ -324,8 +324,8 @@ packages:
     resolution: {integrity: sha512-kOMTyPXB1AV4gJnm+pQ9rdF+EIqYOFinqA+RGWiCPUQ3Tjed1vIM+qjOuVn4ewkGBAdvhoD8zaIwjmSuCWazeA==}
     engines: {node: '>=22'}
 
-  '@kubohiroya/turbowarp-extension-data-editor@0.13.10':
-    resolution: {integrity: sha512-y9ayfZu161o0+/vilfSM2RmSq305lNd7ILZ+3ST+ssoVuW+/1EKz96vkRxfEKDfRkoN9Rih6AQCTEL+hUBVpyQ==}
+  '@kubohiroya/turbowarp-extension-data-editor@0.13.11':
+    resolution: {integrity: sha512-Fhjl4rWzXUIZATxV7Ps4ZuYPn7ulP9Cvpd0lL+qrn+W8M9KecxOoUhR2pc8A2+7SmJt4QgGHP1ZptpOI4qtSGw==}
     engines: {node: '>=24'}
     peerDependencies:
       react: ^16.14.0 || ^17 || ^18
@@ -1498,7 +1498,7 @@ snapshots:
 
   '@kubohiroya/turbowarp-document-source@0.4.3': {}
 
-  '@kubohiroya/turbowarp-extension-data-editor@0.13.10(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@kubohiroya/turbowarp-extension-data-editor@0.13.11(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@rjsf/core': 5.24.13(@rjsf/utils@5.24.13(react@18.3.1))(react@18.3.1)
       '@rjsf/utils': 5.24.13(react@18.3.1)

@@ -217,6 +217,7 @@ describe('failure mode form', () => {
       .toEqual(definitions.blocks.map(({opcode}) => opcode).sort());
   });
   it('localizes the choices, not the saved values', () => {
+    expect(loop!.bindings[0]!.control).toEqual({kind: 'number', label: 'ja:Maximum number of repeats'});
     expect(binding.control).toEqual({kind: 'enum', label: 'ja:When it fails', choices: [
       {value: 'continue', label: 'ja:if it fails, continue'}, {value: 'stop', label: 'ja:if it fails, stop this script'}]});
     expect(compileSchemaBundle(binding.schemaBundle).kind).toBe('compiled');
