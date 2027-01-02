@@ -7,12 +7,12 @@ import {
 } from './failure-mode.js';
 import {failureModeSchemaBundle, fixedInputSchemaBundle} from './fixed-input-schema.js';
 
-const maximumBinding = fixedNumberBinding({
-  argument: 'MAX', schemaBundle: fixedInputSchemaBundle, label: 'MAX',
+/** Labels follow the editor's language; the saved values do not. */
+const maximumBinding = (translate: (text: string) => string): FixedInputBinding => fixedNumberBinding({
+  argument: 'MAX', schemaBundle: fixedInputSchemaBundle, label: translate('Maximum number of repeats'),
   validate: value => Number.isSafeInteger(Number(value)) && Number(value) >= 1
 });
 
-/** Labels follow the editor's language; the saved values do not. */
 const failureModeBinding = (translate: (text: string) => string): FixedInputBinding => fixedChoiceBinding({
   argument: FAILURE_ARGUMENT, schemaBundle: failureModeSchemaBundle, label: translate('When it fails'),
   choices: FAILURE_MODES.map(value => ({value, label: translate(failureModeText[value])}))
@@ -28,7 +28,7 @@ export function createFixedInputEditorDefinitions(
     apiVersion: 1, extensionId: extensionConfig.id, editorId: 'forEachAtPath-fixed-inputs',
     opcodes: [`${extensionConfig.id}_forEachAtPath`],
     contractId: 'turbowarp-structured-data:forEachAtPath.MAX', contractRevision: 'fixed-inputs-v3',
-    bindings: [maximumBinding, failureMode], validationContext
+    bindings: [maximumBinding(translate), failureMode], validationContext
   }, {
     apiVersion: 1, extensionId: extensionConfig.id, editorId: 'failure-mode-fixed-inputs',
     // One editor per block: the loop has its own above, and the source editor owns the others.

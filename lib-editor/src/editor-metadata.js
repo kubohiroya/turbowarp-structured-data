@@ -55,7 +55,10 @@ var validateCandidate = ({ argument, validate }, accepts) => (candidate, _contex
 		message: "Check this value before saving."
 	}];
 };
-var labelled = ({ label }) => label === void 0 ? {} : { label };
+var labelled = ({ label, help }) => ({
+	...label === void 0 ? {} : { label },
+	...help === void 0 ? {} : { help }
+});
 /** A number input: old spellings are shown, and only a strict new number is written. */
 function fixedNumberBinding(options) {
 	return {
@@ -2511,13 +2514,13 @@ var failureModeSchemaBundle = {
 		}]
 	}
 };
-var maximumBinding = fixedNumberBinding({
+/** Labels follow the editor's language; the saved values do not. */
+var maximumBinding = (translate) => fixedNumberBinding({
 	argument: "MAX",
 	schemaBundle: fixedInputSchemaBundle,
-	label: "MAX",
+	label: translate("Maximum number of repeats"),
 	validate: (value) => Number.isSafeInteger(Number(value)) && Number(value) >= 1
 });
-/** Labels follow the editor's language; the saved values do not. */
 var failureModeBinding = (translate) => fixedChoiceBinding({
 	argument: FAILURE_ARGUMENT,
 	schemaBundle: failureModeSchemaBundle,
@@ -2541,7 +2544,7 @@ function createFixedInputEditorDefinitions(translate = (text) => text) {
 		opcodes: [`${extensionConfig.id}_forEachAtPath`],
 		contractId: "turbowarp-structured-data:forEachAtPath.MAX",
 		contractRevision: "fixed-inputs-v3",
-		bindings: [maximumBinding, failureMode],
+		bindings: [maximumBinding(translate), failureMode],
 		validationContext
 	}, {
 		apiVersion: 1,

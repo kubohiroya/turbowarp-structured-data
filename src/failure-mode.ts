@@ -16,6 +16,7 @@ export const failureJapanese: Readonly<Record<string, string>> = {
   [failureModeText.continue]: '失敗しても続行する',
   [failureModeText.stop]: '失敗したら止める',
   'When it fails': '失敗したとき',
+  'Maximum number of repeats': '繰り返す回数の上限',
   'Structured Data: a block failed': '構造化データ：ブロックが失敗しました',
   Close: '閉じる'
 };
