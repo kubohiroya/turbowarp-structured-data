@@ -2272,6 +2272,35 @@ function registerFixedInputEditors(scratch, definitions, runtimeOverride) {
 	const runtime = runtimeOverride ?? scratch?.vm?.runtime;
 	return (definitions.length ? registerFixedInputDefinitions(scratch, runtime, definitions) : void 0) ?? (() => {});
 }
+var source = {
+	repository: "https://github.com/kubohiroya/turbowarp-extension-data-editor",
+	path: "src/json-value.ts",
+	symbol: "jsonValueSchema"
+};
+var jsonValueSchemaBundle = Object.freeze({
+	identity: {
+		ownerId: "@kubohiroya/turbowarp-extension-data-editor",
+		contractId: "json-value",
+		revision: "1",
+		variantId: "json-value"
+	},
+	dialect: "2020-12",
+	root: {
+		retrievalUri: "https://kubohiroya.github.io/turbowarp-extension-data-editor/schemas/json-value",
+		document: true,
+		artifact: {
+			role: "canonical-schema",
+			source
+		}
+	},
+	resources: [],
+	provenance: {
+		canonicalSources: [source],
+		generatedFiles: [],
+		referenceSchemas: [],
+		generationSources: []
+	}
+});
 function sourceBinding(argument, bundle, read, check = read, format = "json", uiSchema) {
 	return {
 		argument,
@@ -2345,35 +2374,6 @@ function registerSourceEditors(scratch, definitions) {
 	const runtime = scratch.vm?.runtime;
 	return (definitions.length ? registerBlockEditors(scratch, runtime, { sourceEditors: () => definitions }) : void 0)?.dispose ?? (() => {});
 }
-var source = {
-	repository: "https://github.com/kubohiroya/turbowarp-extension-data-editor",
-	path: "src/json-value.ts",
-	symbol: "jsonValueSchema"
-};
-var jsonValueSchemaBundle = Object.freeze({
-	identity: {
-		ownerId: "@kubohiroya/turbowarp-extension-data-editor",
-		contractId: "json-value",
-		revision: "1",
-		variantId: "json-value"
-	},
-	dialect: "2020-12",
-	root: {
-		retrievalUri: "https://kubohiroya.github.io/turbowarp-extension-data-editor/schemas/json-value",
-		document: true,
-		artifact: {
-			role: "canonical-schema",
-			source
-		}
-	},
-	resources: [],
-	provenance: {
-		canonicalSources: [source],
-		generatedFiles: [],
-		referenceSchemas: [],
-		generationSources: []
-	}
-});
 var sourceEditorDefinitions = [
 	{
 		editorId: "json-document-source",

@@ -1,16 +1,9 @@
 import {registerBlockEditors} from '@kubohiroya/turbowarp-extension-data-editor';
+import {extensionSchemaBundle} from '@kubohiroya/turbowarp-extension-data-editor/schema';
 import type {SchemaBundle, SchemaDocument, SchemaJsonValue, SourceBinding, SourceEditorOptions} from '@kubohiroya/turbowarp-extension-data-editor/schema';
 
 export function canonicalBundle(ownerId: string, contractId: string, document: SchemaDocument, ownerSource: {path: string; symbol: string}): SchemaBundle {
-  const path = `schemas/${contractId}.schema.json`;
-  const source = {repository: ownerId, path};
-  return {
-    identity: {ownerId, contractId, revision: 'source-forms-v1', variantId: 'default'},
-    dialect: '2020-12',
-    root: {retrievalUri: `https://kubohiroya.github.io/${ownerId}/schemas/${contractId}.schema.json`, document,
-      artifact: {role: 'canonical-schema', source}},
-    resources: [], provenance: {canonicalSources: [source, {repository: ownerId, ...ownerSource}], generatedFiles: [], referenceSchemas: [], generationSources: []}
-  };
+  return extensionSchemaBundle({ownerId, contractId, document, ownerSource});
 }
 
 export function sourceBinding(argument: string, bundle: SchemaBundle,
