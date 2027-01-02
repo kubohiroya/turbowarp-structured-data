@@ -189,8 +189,8 @@ importers:
         specifier: ^0.9.0 || ^0.10.1
         version: 0.10.2(@kubohiroya/turbowarp-named-data@0.10.0)(supports-color@7.2.0)
       '@kubohiroya/turbowarp-named-functions':
-        specifier: '>=0.24.2 <0.30.0'
-        version: 0.29.0
+        specifier: '>=0.24.2 <0.33.0'
+        version: 0.32.0
       '@kubohiroya/turbowarp-runtime-adapter':
         specifier: ^0.7.2
         version: 0.7.2
@@ -349,8 +349,8 @@ packages:
     resolution: {integrity: sha512-rp2mBezJTp0kf85Zaz8LeB24eUKSdSyIjUxaf8UQ7YYerrGaZeTY7FXpdyubyih4CDQTwbXWrEFF3goys0pqtA==}
     engines: {node: ^22.18.0 || >=24}
 
-  '@kubohiroya/turbowarp-named-functions@0.29.0':
-    resolution: {integrity: sha512-3FQ+0hx/TA4EZfZsISqFmfD0f4X8CvBJsiAoyvCDDqbVINSouJNX10fMmW0qrEnqBJYNkOWjm6C52cBNNnA4YQ==}
+  '@kubohiroya/turbowarp-named-functions@0.32.0':
+    resolution: {integrity: sha512-c2MtRgzy2lMRXEnU1JQgvcTBbIhYdLkM4AUikH89hTPrbzUiHGc50AznQEdih4CzWto2cjPC2wvBdeM85RaBwA==}
     engines: {node: '>=24'}
 
   '@kubohiroya/turbowarp-runtime-adapter@0.7.2':
@@ -1517,7 +1517,9 @@ snapshots:
 
   '@kubohiroya/turbowarp-named-data@0.10.0': {}
 
-  '@kubohiroya/turbowarp-named-functions@0.29.0': {}
+  '@kubohiroya/turbowarp-named-functions@0.32.0':
+    dependencies:
+      '@kubohiroya/turbowarp-runtime-adapter': 0.7.2
 
   '@kubohiroya/turbowarp-runtime-adapter@0.7.2': {}
 
